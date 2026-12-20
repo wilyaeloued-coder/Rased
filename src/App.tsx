@@ -1,0 +1,689 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  LayoutDashboard,
+  Trash2,
+  Lightbulb,
+  Trees,
+  Map as MapIcon,
+  Search,
+  Plus,
+  Printer,
+  Database,
+  Maximize2,
+  Minimize2,
+  Menu,
+  X,
+  RotateCcw,
+  CheckCircle2,
+  ShieldCheck,
+} from 'lucide-react';
+import {
+  MUNICIPALITIES,
+  type FieldRecord,
+  type GlobalFilters,
+  type MunicipalityName,
+  type NavigationSection,
+  type PillarCategory,
+  type RecordStatus,
+} from './types/rasd';
+import { loadRecords, resetRecordsToSeed, saveRecords } from './utils/storage';
+import { getElapsedHours } from './utils/formatters';
+import { OverviewView } from './components/OverviewView';
+import { CleanlinessView } from './components/CleanlinessView';
+import { LightingView } from './components/LightingView';
+import { AfforestationView } from './components/AfforestationView';
+import { FullMapView } from './components/FullMapView';
+import { RecordDetailDrawer } from './components/RecordDetailDrawer';
+import { AddRecordModal } from './components/AddRecordModal';
+import { DataReportsModal } from './components/DataReportsModal';
+import { PrintableExecutiveReport } from './components/PrintableExecutiveReport';
+
+const NAV_ITEMS: Array<{
+  id: NavigationSection;
+  label: string;
+  icon: typeof LayoutDashboard;
+}> = [
+  { id: 'overview', label: 'لوحة القيادة التنفيذية', icon: LayoutDashboard },
+  { id: 'cleanliness', label: 'النظافة ورفع النفايات', icon: Trash2 },
+  { id: 'lighting', label: 'الإنارة العمومية', icon: Lightbulb },
+  { id: 'afforestation', label: 'التشجير والمساحات الخضراء', icon: Trees },
+  { id: 'map', label: 'الخريطة الميدانية الشاملة', icon: MapIcon },
+];
+
+export default function App() {
+  const [records, setRecords] = useState<FieldRecord[]>(() => loadRecords());
+  const [activeSection, setActiveSection] = useState<NavigationSection>('overview');
+  const [presentationMode, setPresentationMode] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Global Filters (Default: بلدية الوادي)
+  const [filters, setFilters] = useState<GlobalFilters>({
+    search: '',
+    municipality: 'الوادي',
+    neighborhood: 'الكل',
+    axis: 'الكل',
+    status: 'الكل',
+  });
+
+  // Modals & Drawers
+  const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addModalCategory, setAddModalCategory] = useState<PillarCategory>('cleanliness');
+  const [isDataModalOpen, setIsDataModalOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Persist to localStorage on change
+  useEffect(() => {
+    saveRecords(records);
+  }, [records]);
+
+  // Keyboard Escape handler
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (selectedRecordId) setSelectedRecordId(null);
+        else if (isAddModalOpen) setIsAddModalOpen(false);
+        else if (isDataModalOpen) setIsDataModalOpen(false);
+        else if (mobileMenuOpen) setMobileMenuOpen(false);
+        else if (presentationMode) setPresentationMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedRecordId, isAddModalOpen, isDataModalOpen, mobileMenuOpen, presentationMode]);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? null : prev));
+    }, 3000);
+  };
+
+  // Unique neighborhoods list derived from active municipality scope
+  const availableNeighborhoods = useMemo(() => {
+    const scoped =
+      filters.municipality === 'الكل'
+        ? records
+        : records.filter((r) => r.municipality === filters.municipality);
+    return Array.from(new Set(scoped.map((r) => r.neighborhood))).sort();
+  }, [records, filters.municipality]);
+
+  // Filtered records
+  const filteredRecords = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return records.filter((r) => {
+      if (filters.municipality !== 'الكل' && r.municipality !== filters.municipality) {
+        return false;
+      }
+      if (filters.neighborhood !== 'الكل' && r.neighborhood !== filters.neighborhood) {
+        return false;
+      }
+      if (filters.status !== 'الكل' && r.status !== filters.status) {
+        return false;
+      }
+      if (filters.axis !== 'الكل' && r.category === 'lighting' && r.lightingAxis !== filters.axis) {
+        return false;
+      }
+      if (q) {
+        const haystack = [
+          r.code,
+          r.title,
+          r.municipality,
+          r.neighborhood,
+          r.street,
+          r.assignedTeam,
+          r.notes,
+          r.cleanlinessType || '',
+          r.lightingFaultType || '',
+          r.treeSpecies || '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [records, filters]);
+
+  const selectedRecord = useMemo(
+    () => records.find((r) => r.id === selectedRecordId) || null,
+    [records, selectedRecordId]
+  );
+
+  // Executive stats for print report
+  const printStats = useMemo(() => {
+    const total = filteredRecords.length;
+    const lighting = filteredRecords.filter((r) => r.category === 'lighting');
+    const lightingCompleted = lighting.filter((r) => r.status === 'completed').length;
+    const lightingCoverage =
+      lighting.length === 0
+        ? 92
+        : Math.min(99, Math.round(78 + (lightingCompleted / lighting.length) * 20));
+    const openBlackspots = filteredRecords.filter(
+      (r) => r.category === 'cleanliness' && r.status !== 'completed'
+    ).length;
+    const aff = filteredRecords.filter((r) => r.category === 'afforestation');
+    const totalPlanted = aff.reduce((acc, r) => acc + (r.plantedCount ?? 0), 0);
+    const totalSurviving = aff.reduce((acc, r) => acc + (r.survivingCount ?? 0), 0);
+    const survivalRate =
+      totalPlanted > 0 ? Math.round((totalSurviving / totalPlanted) * 100) : 0;
+    const delayed48 = filteredRecords.filter(
+      (r) => r.status !== 'completed' && getElapsedHours(r.reportedAt) >= 48
+    ).length;
+    const completed = filteredRecords.filter((r) => r.status === 'completed').length;
+    return {
+      total,
+      lightingCoverage,
+      openBlackspots,
+      totalPlanted,
+      survivalRate,
+      delayed48,
+      completed,
+    };
+  }, [filteredRecords]);
+
+  const printPriorities = useMemo(() => {
+    return filteredRecords
+      .filter((r) => r.status !== 'completed')
+      .sort((a, b) => {
+        const score = (r: FieldRecord) =>
+          (r.priority === 'urgent' ? 1000 : r.priority === 'medium' ? 500 : 100) +
+          getElapsedHours(r.reportedAt);
+        return score(b) - score(a);
+      })
+      .slice(0, 3);
+  }, [filteredRecords]);
+
+  // CRUD Handlers
+  const handleAddRecord = (newRecord: FieldRecord) => {
+    setRecords((prev) => [newRecord, ...prev]);
+    // Switch municipality filter if the newly added record belongs to another municipality
+    if (
+      filters.municipality !== 'الكل' &&
+      filters.municipality !== newRecord.municipality
+    ) {
+      setFilters((prev) => ({
+        ...prev,
+        municipality: newRecord.municipality,
+        neighborhood: 'الكل',
+      }));
+    }
+    showToast(`تم تسجيل الرصد ${newRecord.code} بنجاح`);
+  };
+
+  const handleUpdateStatus = (id: string, newStatus: RecordStatus) => {
+    setRecords((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? { ...r, status: newStatus, updatedAt: new Date().toISOString() }
+          : r
+      )
+    );
+    showToast('تم تحديث حالة التدخل الميداني');
+  };
+
+  const handleUpdateImage = (id: string, which: 'before' | 'after', dataUrl: string) => {
+    setRecords((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              ...(which === 'before' ? { beforeImage: dataUrl } : { afterImage: dataUrl }),
+              updatedAt: new Date().toISOString(),
+            }
+          : r
+      )
+    );
+    showToast('تم إرفاق الصورة الميدانية وحفظها محلياً');
+  };
+
+  const handleDeleteRecord = (id: string) => {
+    setRecords((prev) => prev.filter((r) => r.id !== id));
+    setSelectedRecordId(null);
+    showToast('تم حذف السجل الميداني');
+  };
+
+  const handleImportRecords = (imported: FieldRecord[]) => {
+    setRecords(imported);
+    showToast(`تم استيراد ${imported.length} سجلاً بنجاح`);
+  };
+
+  const handleResetDemo = () => {
+    const fresh = resetRecordsToSeed();
+    setRecords(fresh);
+    setFilters({
+      search: '',
+      municipality: 'الوادي',
+      neighborhood: 'الكل',
+      axis: 'الكل',
+      status: 'الكل',
+    });
+    showToast('تمت استعادة البيانات النموذجية الأساسية');
+  };
+
+  const openAddModalFor = (cat: PillarCategory) => {
+    setAddModalCategory(cat);
+    setIsAddModalOpen(true);
+  };
+
+  const hasActiveExtraFilters =
+    filters.search.trim() !== '' ||
+    filters.neighborhood !== 'الكل' ||
+    filters.status !== 'الكل' ||
+    filters.axis !== 'الكل' ||
+    filters.municipality !== 'الوادي';
+
+  const currentSectionLabel =
+    NAV_ITEMS.find((i) => i.id === activeSection)?.label || 'لوحة القيادة التنفيذية';
+
+  // Sidebar Content (reused for desktop fixed sidebar and mobile slide-over)
+  const renderSidebarContent = () => (
+    <div className="flex flex-col h-full bg-[#0F172A] text-white">
+      {/* Brand Block */}
+      <div className="px-5 py-5 border-b border-white/10">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#C8A24A] text-[#0F172A] flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="font-display text-lg font-extrabold tracking-tight text-white leading-none">
+              رصد الوادي
+            </div>
+            <div className="text-[11px] text-[#C8A24A] font-medium mt-1 truncate">
+              النظافة · الإنارة · التشجير
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 text-[11px] text-slate-400 leading-relaxed">
+          المنظومة الولائية لمتابعة الخدمات الحضرية — ولاية الوادي
+        </div>
+      </div>
+
+      {/* Main Navigation */}
+      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="الأقسام الرئيسية">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeSection === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setActiveSection(item.id);
+                setMobileMenuOpen(false);
+              }}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                isActive
+                  ? 'bg-[#C8A24A] text-[#0F172A]'
+                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="truncate">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Sidebar Bottom Tools */}
+      <div className="px-3 py-4 border-t border-white/10 space-y-2">
+        <button
+          type="button"
+          onClick={() => {
+            setIsDataModalOpen(true);
+            setMobileMenuOpen(false);
+          }}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+        >
+          <Database className="w-4 h-4 text-[#C8A24A] shrink-0" />
+          <span>البيانات والتقارير (JSON / CSV)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            window.print();
+          }}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+        >
+          <Printer className="w-4 h-4 text-slate-300 shrink-0" />
+          <span>طباعة التقرير التنفيذي</span>
+        </button>
+
+        <div className="px-2 pt-2 text-[10px] text-slate-400 text-center">
+          نطاق المتابعة: {filters.municipality === 'الكل' ? 'الولاية' : `بلدية ${filters.municipality}`}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F1F5F9] text-slate-900">
+      {/* Main Interactive Shell (hidden when printing) */}
+      <div className="no-print flex min-h-screen">
+        {/* Desktop Sidebar */}
+        {!presentationMode && (
+          <aside className="hidden lg:block w-[264px] shrink-0 sticky top-0 h-screen">
+            {renderSidebarContent()}
+          </aside>
+        )}
+
+        {/* Mobile Drawer Sidebar */}
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-[1050] lg:hidden flex">
+            <div
+              className="absolute inset-0 bg-slate-950/60"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <aside className="relative w-[272px] max-w-[85vw] h-full shadow-2xl z-10">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="absolute top-3 left-3 p-1.5 rounded-lg text-slate-300 hover:bg-white/10 z-20 cursor-pointer"
+                aria-label="إغلاق القائمة"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              {renderSidebarContent()}
+            </aside>
+          </div>
+        )}
+
+        {/* Right/Main Workspace Column */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* Executive Top Bar */}
+          <header className="sticky top-0 z-30 bg-[#0F172A] text-white border-b border-white/10 px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            {/* Brand/Section Title Zone */}
+            <div className="flex items-center gap-3 min-w-0">
+              {!presentationMode && (
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="lg:hidden p-2 rounded-lg text-slate-200 hover:bg-white/10 shrink-0 cursor-pointer"
+                  aria-label="فتح القائمة الجانبية"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+              )}
+
+              <h1 className="font-display text-base sm:text-lg font-extrabold text-white truncate whitespace-nowrap">
+                {presentationMode ? 'رصد الوادي — وضع العرض التنفيذي' : currentSectionLabel}
+              </h1>
+            </div>
+
+            {/* Action Controls Zone */}
+            <div className="flex items-center gap-2 shrink-0">
+              {presentationMode && (
+                <div className="hidden md:flex items-center gap-1 ml-2 bg-white/10 p-1 rounded-lg">
+                  {NAV_ITEMS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveSection(item.id)}
+                      className={`px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                        activeSection === item.id
+                          ? 'bg-[#C8A24A] text-[#0F172A]'
+                          : 'text-slate-200 hover:text-white'
+                      }`}
+                    >
+                      {item.id === 'overview'
+                        ? 'الرئيسية'
+                        : item.id === 'cleanliness'
+                          ? 'النظافة'
+                          : item.id === 'lighting'
+                            ? 'الإنارة'
+                            : item.id === 'afforestation'
+                              ? 'التشجير'
+                              : 'الخريطة'}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setPresentationMode((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                  presentationMode
+                    ? 'bg-[#C8A24A] text-[#0F172A] hover:bg-[#b8923f]'
+                    : 'bg-white/10 text-white hover:bg-white/20'
+                }`}
+                title="تفعيل أو إنهاء وضع العرض التنفيذي للشاشات الكبرى"
+              >
+                {presentationMode ? (
+                  <>
+                    <Minimize2 className="w-4 h-4 shrink-0" />
+                    <span className="hidden sm:inline">إنهاء العرض</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="w-4 h-4 shrink-0" />
+                    <span className="hidden sm:inline">وضع العرض التنفيذي</span>
+                  </>
+                )}
+              </button>
+
+              {!presentationMode && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openAddModalFor(
+                      activeSection === 'lighting'
+                        ? 'lighting'
+                        : activeSection === 'afforestation'
+                          ? 'afforestation'
+                          : 'cleanliness'
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C8A24A] hover:bg-[#b8923f] text-[#0F172A] text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">إضافة بلاغ</span>
+                </button>
+              )}
+            </div>
+          </header>
+
+          {/* Global Filter Bar (Workspace Toolbar) */}
+          <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Search */}
+              <div className="relative flex-1 min-w-[200px] max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={filters.search}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, search: e.target.value }))
+                  }
+                  placeholder="بحث برمز النقطة، الحي، الشارع، أو الجهة المكلفة..."
+                  className="w-full pr-9 pl-3 py-1.5 rounded-lg border border-slate-300 bg-[#F8FAFC] focus:bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 focus:border-[#C8A24A]"
+                />
+              </div>
+
+              {/* Municipality selector */}
+              <select
+                value={filters.municipality}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    municipality: e.target.value as 'الكل' | MunicipalityName,
+                    neighborhood: 'الكل',
+                  }))
+                }
+                aria-label="تصفية حسب البلدية"
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
+              >
+                <option value="الكل">جميع بلديات الولاية</option>
+                {MUNICIPALITIES.map((mun) => (
+                  <option key={mun} value={mun}>
+                    بلدية {mun}
+                  </option>
+                ))}
+              </select>
+
+              {/* Neighborhood selector */}
+              <select
+                value={filters.neighborhood}
+                onChange={(e) =>
+                  setFilters((prev) => ({ ...prev, neighborhood: e.target.value }))
+                }
+                aria-label="تصفية حسب الحي"
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
+              >
+                <option value="الكل">كل الأحياء</option>
+                {availableNeighborhoods.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+
+              {/* Status selector */}
+              <select
+                value={filters.status}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    status: e.target.value as 'الكل' | RecordStatus,
+                  }))
+                }
+                aria-label="تصفية حسب الحالة"
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
+              >
+                <option value="الكل">كل الحالات</option>
+                <option value="new">جديد</option>
+                <option value="in_progress">قيد المعالجة</option>
+                <option value="completed">مكتمل</option>
+              </select>
+
+              {hasActiveExtraFilters && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFilters({
+                      search: '',
+                      municipality: 'الوادي',
+                      neighborhood: 'الكل',
+                      axis: 'الكل',
+                      status: 'الكل',
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#DC2626] hover:bg-red-50 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  إعادة تعيين
+                </button>
+              )}
+
+              <div className="mr-auto hidden xl:flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+                <span>السجلات المعروضة:</span>
+                <strong className="text-[#0F172A]">{filteredRecords.length}</strong>
+              </div>
+            </div>
+          </div>
+
+          {/* Active Page Viewport */}
+          <main className={`flex-1 ${presentationMode ? 'p-5 sm:p-6' : 'p-4 sm:p-6'} max-w-[1600px] w-full mx-auto`}>
+            {activeSection === 'overview' && (
+              <OverviewView
+                records={filteredRecords}
+                selectedMunicipality={filters.municipality}
+                presentationMode={presentationMode}
+                onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
+                onOpenFullMap={() => setActiveSection('map')}
+              />
+            )}
+
+            {activeSection === 'cleanliness' && (
+              <CleanlinessView
+                records={filteredRecords}
+                onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
+                onUpdateStatus={handleUpdateStatus}
+                onOpenAddModal={() => openAddModalFor('cleanliness')}
+              />
+            )}
+
+            {activeSection === 'lighting' && (
+              <LightingView
+                records={filteredRecords}
+                onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
+                onUpdateStatus={handleUpdateStatus}
+                onOpenAddModal={() => openAddModalFor('lighting')}
+              />
+            )}
+
+            {activeSection === 'afforestation' && (
+              <AfforestationView
+                records={filteredRecords}
+                onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
+                onUpdateStatus={handleUpdateStatus}
+                onOpenAddModal={() => openAddModalFor('afforestation')}
+              />
+            )}
+
+            {activeSection === 'map' && (
+              <FullMapView
+                records={filteredRecords}
+                selectedMunicipality={filters.municipality}
+                onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
+                onOpenAddModal={() => openAddModalFor('cleanliness')}
+                presentationMode={presentationMode}
+              />
+            )}
+          </main>
+        </div>
+      </div>
+
+      {/* Record Side Drawer */}
+      <RecordDetailDrawer
+        record={selectedRecord}
+        onClose={() => setSelectedRecordId(null)}
+        onUpdateStatus={handleUpdateStatus}
+        onUpdateImage={handleUpdateImage}
+        onDelete={handleDeleteRecord}
+      />
+
+      {/* Add New Field Record Modal */}
+      {isAddModalOpen && (
+        <AddRecordModal
+          isOpen={isAddModalOpen}
+          onClose={() => setIsAddModalOpen(false)}
+          onAdd={handleAddRecord}
+          existingRecords={records}
+          defaultCategory={addModalCategory}
+          defaultMunicipality={filters.municipality}
+        />
+      )}
+
+      {/* Data & Reports Modal */}
+      <DataReportsModal
+        isOpen={isDataModalOpen}
+        onClose={() => setIsDataModalOpen(false)}
+        records={records}
+        onImportRecords={handleImportRecords}
+        onResetDemo={handleResetDemo}
+        onPrintReport={() => window.print()}
+      />
+
+      {/* Printable A4 Executive Report */}
+      <PrintableExecutiveReport
+        records={filteredRecords}
+        selectedMunicipality={filters.municipality}
+        stats={printStats}
+        priorities={printPriorities}
+      />
+
+      {/* Subtle Toast Confirmation */}
+      {toastMsg && (
+        <div
+          role="status"
+          className="fixed bottom-5 left-5 z-[1200] no-print flex items-center gap-2 bg-[#0F172A] text-white px-4 py-2.5 rounded-xl shadow-xl border border-[#C8A24A]/50 text-xs font-semibold"
+        >
+          <CheckCircle2 className="w-4 h-4 text-[#C8A24A] shrink-0" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+    </div>
+  );
+}
