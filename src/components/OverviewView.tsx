@@ -26,6 +26,7 @@ interface OverviewViewProps {
   records: FieldRecord[];
   selectedMunicipality: 'الكل' | MunicipalityName;
   presentationMode: boolean;
+  isDark?: boolean;
   onSelectRecord: (record: FieldRecord) => void;
   onOpenFullMap: () => void;
 }
@@ -34,6 +35,7 @@ export function OverviewView({
   records,
   selectedMunicipality,
   presentationMode,
+  isDark = false,
   onSelectRecord,
   onOpenFullMap,
 }: OverviewViewProps) {
@@ -428,16 +430,16 @@ export function OverviewView({
                   data={neighborhoodChartData}
                   margin={{ top: 8, right: 12, left: -16, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#223352' : '#E2E8F0'} vertical={false} />
                   <XAxis
                     dataKey="name"
-                    tick={{ fill: '#475569', fontSize: 11, fontFamily: 'Tajawal' }}
-                    axisLine={{ stroke: '#CBD5E1' }}
+                    tick={{ fill: isDark ? '#CBD5E1' : '#475569', fontSize: 11, fontFamily: 'Tajawal' }}
+                    axisLine={{ stroke: isDark ? '#2D4268' : '#CBD5E1' }}
                     tickLine={false}
                   />
                   <YAxis
                     allowDecimals={false}
-                    tick={{ fill: '#64748B', fontSize: 11 }}
+                    tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -448,9 +450,16 @@ export function OverviewView({
                       fontFamily: 'Tajawal',
                       fontSize: '12px',
                       borderRadius: '10px',
-                      border: '1px solid #E2E8F0',
-                      boxShadow: '0 8px 20px rgba(15,23,42,0.08)',
+                      backgroundColor: isDark ? '#0F1A2E' : '#FFFFFF',
+                      color: isDark ? '#F8FAFC' : '#0F172A',
+                      border: `1px solid ${isDark ? '#2D4268' : '#E2E8F0'}`,
+                      boxShadow: isDark
+                        ? '0 8px 20px rgba(0,0,0,0.4)'
+                        : '0 8px 20px rgba(15,23,42,0.08)',
                     }}
+                    labelStyle={{ color: isDark ? '#F8FAFC' : '#0F172A', fontWeight: 700 }}
+                    itemStyle={{ color: isDark ? '#E2E8F0' : '#334155' }}
+                    cursor={{ fill: isDark ? 'rgba(200,162,74,0.08)' : 'rgba(15,23,42,0.04)' }}
                     formatter={(value, name) => {
                       const label =
                         name === 'cleanliness'

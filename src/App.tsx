@@ -23,6 +23,8 @@ import {
   AlertCircle,
   Loader2,
   UploadCloud,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import {
   MUNICIPALITIES,
@@ -60,6 +62,7 @@ import { PrintableExecutiveReport } from './components/PrintableExecutiveReport'
 import { ElOuedEmblem } from './components/ElOuedEmblem';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { useTheme } from './hooks/useTheme';
 
 const LOCAL_PHOTO_OVERRIDES_KEY = 'rasd_eloued_local_photos_v1';
 
@@ -97,6 +100,7 @@ function savePhotoOverrides(map: PhotoOverrideMap): void {
 }
 
 export default function App() {
+  const { isDark, toggleTheme } = useTheme();
   const {
     user,
     profile,
@@ -737,6 +741,27 @@ export default function App() {
                 )
               )}
 
+              {/* Theme Switcher (Light / Dark) */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+                title={isDark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
+                aria-label={isDark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
+              >
+                {isDark ? (
+                  <>
+                    <Sun className="w-4 h-4 text-[#DFBC68] shrink-0" />
+                    <span className="hidden md:inline">نهاري</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-4 h-4 text-[#C8A24A] shrink-0" />
+                    <span className="hidden md:inline">ليلي</span>
+                  </>
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={() => setPresentationMode((prev) => !prev)}
@@ -935,6 +960,7 @@ export default function App() {
                 records={filteredRecords}
                 selectedMunicipality={filters.municipality}
                 presentationMode={presentationMode}
+                isDark={isDark}
                 onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
                 onOpenFullMap={() => setActiveSection('map')}
               />

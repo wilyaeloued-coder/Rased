@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -20,10 +21,221 @@
     font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
     direction: rtl;
     background-color: #F4F2EC;
+    transition: background-color 180ms ease;
+  }
+
+  html.dark {
+    background-color: #060D1A;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
+  }
+}
+
+/* El Oued Desert Night theme (screen only — A4 print reports remain pure white) */
+@media screen {
+  html.dark body {
+    background-color: #060D1A;
+    color: #F1F5F9;
+  }
+
+  html.dark .no-print.bg-\[\#F4F2EC\],
+  html.dark .min-h-screen.bg-\[\#F4F2EC\] {
+    background-color: #060D1A;
+    color: #F1F5F9;
+  }
+
+  /* Primary elevated surfaces */
+  html.dark .no-print .bg-white,
+  html.dark .no-print.bg-white {
+    background-color: #0F1A2E;
+  }
+
+  /* Soft muted panels & headers */
+  html.dark .no-print .bg-\[\#FAF9F5\],
+  html.dark .no-print .bg-\[\#FAF9F6\],
+  html.dark .no-print .bg-\[\#F8FAFC\],
+  html.dark .no-print .bg-slate-50 {
+    background-color: #13213A;
+  }
+
+  html.dark .no-print .bg-slate-100 {
+    background-color: #1A2B48;
+  }
+
+  /* Borders */
+  html.dark .no-print .border-slate-100,
+  html.dark .no-print .border-slate-200,
+  html.dark .no-print .border-slate-200\/80,
+  html.dark .no-print .border-\[\#E5DEC9\] {
+    border-color: #223352;
+  }
+
+  html.dark .no-print .border-slate-300 {
+    border-color: #2D4268;
+  }
+
+  html.dark .no-print .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1E2E4A;
+  }
+
+  /* Typography hierarchy */
+  html.dark .no-print .text-\[\#0B1528\],
+  html.dark .no-print .text-\[\#0F172A\],
+  html.dark .no-print .text-slate-900,
+  html.dark .no-print .text-slate-800 {
+    color: #F8FAFC;
+  }
+
+  html.dark .no-print .text-slate-700 {
+    color: #E2E8F0;
+  }
+
+  html.dark .no-print .text-slate-600 {
+    color: #CBD5E1;
+  }
+
+  html.dark .no-print .text-slate-500 {
+    color: #94A3B8;
+  }
+
+  /* Hover states on cards/rows */
+  html.dark .no-print .hover\:bg-slate-50:hover,
+  html.dark .no-print .hover\:bg-slate-50\/80:hover,
+  html.dark .no-print .hover\:bg-slate-100:hover,
+  html.dark .no-print .hover\:bg-\[\#FAF9F6\]:hover {
+    background-color: #172742;
+  }
+
+  /* Inputs & selects */
+  html.dark .no-print input,
+  html.dark .no-print select,
+  html.dark .no-print textarea {
+    background-color: #0B1528;
+    color: #F8FAFC;
+    border-color: #2D4268;
+  }
+
+  html.dark .no-print input::placeholder,
+  html.dark .no-print textarea::placeholder {
+    color: #64748B;
+  }
+
+  /* Semantic soft badge tints in dark mode */
+  html.dark .no-print .bg-emerald-50 {
+    background-color: rgba(22, 163, 74, 0.16);
+  }
+  html.dark .no-print .text-emerald-800,
+  html.dark .no-print .text-emerald-700 {
+    color: #86EFAC;
+  }
+  html.dark .no-print .border-emerald-200 {
+    border-color: rgba(34, 197, 94, 0.35);
+  }
+
+  html.dark .no-print .bg-amber-50 {
+    background-color: rgba(217, 119, 6, 0.16);
+  }
+  html.dark .no-print .text-amber-900,
+  html.dark .no-print .text-amber-800,
+  html.dark .no-print .text-amber-700 {
+    color: #FCD34D;
+  }
+  html.dark .no-print .border-amber-200,
+  html.dark .no-print .border-amber-300 {
+    border-color: rgba(245, 158, 11, 0.38);
+  }
+
+  html.dark .no-print .bg-red-50,
+  html.dark .no-print .bg-red-50\/25 {
+    background-color: rgba(220, 38, 38, 0.16);
+  }
+  html.dark .no-print .text-red-700 {
+    color: #FCA5A5;
+  }
+  html.dark .no-print .border-red-200,
+  html.dark .no-print .border-red-300 {
+    border-color: rgba(239, 68, 68, 0.38);
+  }
+
+  html.dark .no-print .bg-sky-50 {
+    background-color: rgba(14, 165, 233, 0.16);
+  }
+  html.dark .no-print .text-sky-700 {
+    color: #7DD3FC;
+  }
+  html.dark .no-print .border-sky-200 {
+    border-color: rgba(56, 189, 248, 0.35);
+  }
+
+  /* Keep dark-mode gold accents legible on dark navy */
+  html.dark .no-print .text-\[\#A68232\] {
+    color: #DFBC68;
+  }
+
+  /* Keep buttons with explicit gold/light labels crisp */
+  html.dark .no-print button.bg-\[\#C8A24A\],
+  html.dark .no-print .bg-\[\#C8A24A\] {
+    color: #0B1528;
+  }
+
+  /* Elevate navy action buttons against dark card surfaces */
+  html.dark .no-print button.bg-\[\#0F172A\],
+  html.dark .no-print button.bg-\[\#0B1528\] {
+    background-color: #1D3257;
+    border: 1px solid rgba(200, 162, 74, 0.35);
+    color: #F8FAFC;
+  }
+  html.dark .no-print button.bg-\[\#0F172A\]:hover,
+  html.dark .no-print button.bg-\[\#0B1528\]:hover {
+    background-color: #25406E;
+  }
+
+  /* Neutral progress tracks & muted subtle badges */
+  html.dark .no-print .bg-slate-200 {
+    background-color: #223352;
+  }
+
+  /* Dark sidebar & topbar slightly deeper for contrast against cards */
+  html.dark .no-print aside .bg-\[\#0B1528\],
+  html.dark .no-print header.bg-\[\#0B1528\] {
+    background-color: #081121;
+  }
+
+  /* Leaflet popups & zoom buttons */
+  html.dark .leaflet-container {
+    background-color: #0B1528 !important;
+  }
+  html.dark .leaflet-popup-content-wrapper,
+  html.dark .leaflet-popup-tip {
+    background: #0F1A2E !important;
+    color: #F8FAFC !important;
+    border-color: #223352 !important;
+  }
+  html.dark .leaflet-control-zoom a {
+    background: #0F1A2E !important;
+    color: #F8FAFC !important;
+    border-color: #223352 !important;
+  }
+  html.dark .leaflet-control-zoom a:hover {
+    background: #172742 !important;
+  }
+
+  /* Active pill button highlight inside dark tab switchers */
+  html.dark .no-print .bg-slate-100 button.bg-white,
+  html.dark .no-print .bg-slate-100 .shadow-sm {
+    background-color: #0B1528;
+    color: #F8FAFC;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Scrollbar in dark mode */
+  html.dark ::-webkit-scrollbar-thumb {
+    background: #2D4268;
+  }
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #3F5A8A;
   }
 }
 
@@ -46,9 +258,25 @@
 
 /* Leaflet RTL & executive styling tweaks */
 .leaflet-container {
+  position: relative;
   font-family: 'Tajawal', system-ui, sans-serif !important;
   background-color: #EAE6DC !important;
   direction: ltr;
+  z-index: 0;
+}
+
+.leaflet-container img,
+.leaflet-container .leaflet-tile {
+  max-width: none !important;
+  max-height: none !important;
+}
+
+.leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal !important;
+}
+
+.leaflet-container img.leaflet-tile.leaflet-tile-loaded {
+  visibility: visible !important;
 }
 
 .leaflet-popup-content-wrapper {

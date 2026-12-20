@@ -6,6 +6,9 @@ import {
   Map as MapIcon,
   Globe,
   MapPin,
+  RefreshCw,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import type { FieldRecord, MunicipalityName, PillarCategory } from '../types/rasd';
 import { MUNICIPALITIES, MUNICIPALITY_COORDS } from '../types/rasd';
@@ -15,24 +18,65 @@ type FreeBaseLayerId = 'osm' | 'satellite';
 
 const BASE_LAYER_STORAGE_KEY = 'rasd_free_map_layer_v2';
 
+interface TileProviderEntry {
+  url: string;
+  subdomains?: string;
+  maxZoom: number;
+  maxNativeZoom?: number;
+}
+
 const FREE_TILE_CONFIG: Record<
   FreeBaseLayerId,
-  { url: string; subdomains?: string; maxZoom: number; label: string }
+  { label: string; sources: TileProviderEntry[] }
 > = {
   osm: {
-    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    subdomains: 'abc',
-    maxZoom: 19,
     label: 'OpenStreetMap',
+    sources: [
+      {
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        maxZoom: 19,
+        maxNativeZoom: 19,
+      },
+      {
+        url: 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
+        subdomains: 'abc',
+        maxZoom: 19,
+        maxNativeZoom: 19,
+      },
+      {
+        url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+        subdomains: 'abc',
+        maxZoom: 19,
+        maxNativeZoom: 19,
+      },
+    ],
   },
   satellite: {
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    maxZoom: 18,
     label: 'قمر صناعي',
+    sources: [
+      {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        maxZoom: 18,
+        maxNativeZoom: 18,
+      },
+    ],
   },
 };
 
 const PROVINCE_CENTER = { lat: 33.44, lng: 6.62, zoom: 9 };
+
+function isValidCoord(lat: unknown, lng: unknown): lat is number {
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
 
 interface InteractiveMapProps {
   records: FieldRecord[];
@@ -78,6 +122,10 @@ export function InteractiveMap({
       return 'osm';
     }
   });
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [tilesLoading, setTilesLoading] = useState(true);
+  const [tileError, setTileError] = useState(false);
 
   const [internalLayers, setInternalLayers] = useState<Record<PillarCategory, boolean>>({
     cleanliness: true,
@@ -96,6 +144,9 @@ export function InteractiveMap({
 
   const handleSelectBaseLayer = (next: FreeBaseLayerId) => {
     setBaseLayer(next);
+    setSourceIndex(0);
+    setTileError(false);
+    setTilesLoading(true);
     try {
       localStorage.setItem(BASE_LAYER_STORAGE_KEY, next);
     } catch {
@@ -103,20 +154,37 @@ export function InteractiveMap({
     }
   };
 
-  // Initialize Leaflet map once
+  const handleRetryTiles = () => {
+    setSourceIndex(0);
+    setTileError(false);
+    setTilesLoading(true);
+    setReloadNonce((n) => n + 1);
+    mapRef.current?.invalidateSize({ animate: false });
+  };
+
+  // Initialize Leaflet map once with ResizeObserver & StrictMode-safe cleanup
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
+
+    // Clear stale Leaflet instance id if remounted unexpectedly
+    const containerWithId = el as HTMLDivElement & { _leaflet_id?: number };
+    if (containerWithId._leaflet_id) {
+      delete containerWithId._leaflet_id;
+    }
 
     const initialTarget =
       selectedMunicipality === 'الكل'
         ? PROVINCE_CENTER
-        : MUNICIPALITY_COORDS[selectedMunicipality];
+        : MUNICIPALITY_COORDS[selectedMunicipality] || MUNICIPALITY_COORDS['الوادي'];
 
-    const map = L.map(containerRef.current, {
+    const map = L.map(el, {
       center: [initialTarget.lat, initialTarget.lng],
       zoom: initialTarget.zoom,
       zoomControl: false,
       attributionControl: false,
+      fadeAnimation: true,
+      preferCanvas: false,
     });
 
     L.control.zoom({ position: 'topleft' }).addTo(map);
@@ -127,7 +195,7 @@ export function InteractiveMap({
       const coord = MUNICIPALITY_COORDS[mun];
       const hubIcon = L.divIcon({
         className: 'municipality-hub-label',
-        html: `<div style="direction:rtl;white-space:nowrap;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:800;color:#0F172A;background:rgba(255,255,255,0.92);border:1px solid #C8A24A;padding:2px 8px;border-radius:999px;box-shadow:0 2px 6px rgba(15,23,42,0.16);transform:translate(-50%, 14px);cursor:pointer;">بلدية ${mun}</div>`,
+        html: `<div style="direction:rtl;white-space:nowrap;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:800;color:#0F172A;background:rgba(255,255,255,0.94);border:1.5px solid #C8A24A;padding:2px 8px;border-radius:999px;box-shadow:0 2px 6px rgba(15,23,42,0.18);transform:translate(-50%, 14px);cursor:pointer;">بلدية ${mun}</div>`,
         iconSize: [0, 0],
       });
       const hubMarker = L.marker([coord.lat, coord.lng], {
@@ -146,18 +214,42 @@ export function InteractiveMap({
 
     mapRef.current = map;
 
-    const timer = window.setTimeout(() => map.invalidateSize(), 150);
+    const safeInvalidate = () => {
+      if (mapRef.current) {
+        mapRef.current.invalidateSize({ animate: false });
+      }
+    };
+
+    const t1 = window.setTimeout(safeInvalidate, 100);
+    const t2 = window.setTimeout(safeInvalidate, 350);
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        safeInvalidate();
+      });
+      resizeObserver.observe(el);
+    }
+
+    const onWindowResize = () => safeInvalidate();
+    window.addEventListener('resize', onWindowResize);
 
     return () => {
-      window.clearTimeout(timer);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener('resize', onWindowResize);
+      resizeObserver?.disconnect();
       map.remove();
       mapRef.current = null;
       tileLayerRef.current = null;
+      markersLayerRef.current = null;
+      hubsLayerRef.current = null;
+      pickerMarkerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switch between OpenStreetMap and Satellite tiles
+  // Load OpenStreetMap (with automatic mirror failover) or Satellite tiles
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -168,14 +260,61 @@ export function InteractiveMap({
     }
 
     const cfg = FREE_TILE_CONFIG[baseLayer];
-    const newTileLayer = L.tileLayer(cfg.url, {
-      maxZoom: cfg.maxZoom,
-      ...(cfg.subdomains ? { subdomains: cfg.subdomains } : {}),
+    const safeIdx = Math.min(sourceIndex, cfg.sources.length - 1);
+    const src = cfg.sources[safeIdx];
+
+    let loadedCount = 0;
+    let errorCount = 0;
+    let failoverTriggered = false;
+
+    setTilesLoading(true);
+    setTileError(false);
+
+    const newTileLayer = L.tileLayer(src.url, {
+      maxZoom: src.maxZoom,
+      maxNativeZoom: src.maxNativeZoom ?? src.maxZoom,
+      updateWhenIdle: false,
+      keepBuffer: 2,
+      ...(src.subdomains ? { subdomains: src.subdomains } : {}),
+    });
+
+    newTileLayer.on('tileload', () => {
+      loadedCount += 1;
+      setTilesLoading(false);
+      setTileError(false);
+    });
+
+    newTileLayer.on('load', () => {
+      setTilesLoading(false);
+    });
+
+    newTileLayer.on('tileerror', () => {
+      errorCount += 1;
+      // If multiple tiles fail with zero successes, automatically try the next mirror
+      if (!failoverTriggered && loadedCount === 0 && errorCount >= 3) {
+        if (safeIdx + 1 < cfg.sources.length) {
+          failoverTriggered = true;
+          setSourceIndex(safeIdx + 1);
+        } else {
+          setTilesLoading(false);
+          setTileError(true);
+        }
+      }
     });
 
     newTileLayer.addTo(map);
     tileLayerRef.current = newTileLayer;
-  }, [baseLayer]);
+
+    // Ensure loading badge never stays stuck forever on slow connections
+    const loadingTimer = window.setTimeout(() => {
+      setTilesLoading(false);
+    }, 6000);
+
+    return () => {
+      window.clearTimeout(loadingTimer);
+      newTileLayer.off();
+    };
+  }, [baseLayer, sourceIndex, reloadNonce]);
 
   // Show municipality hub labels when zoomed out to province level
   useEffect(() => {
@@ -230,7 +369,7 @@ export function InteractiveMap({
       pickerMarkerRef.current = null;
     }
 
-    if (pickedCoords) {
+    if (pickedCoords && isValidCoord(pickedCoords.lat, pickedCoords.lng)) {
       const icon = L.divIcon({
         className: 'picker-pin',
         html: `<div style="width:26px;height:26px;border-radius:999px;background:#0F172A;border:3px solid #C8A24A;box-shadow:0 4px 12px rgba(15,23,42,0.35);display:flex;align-items:center;justify-content:center;">
@@ -255,7 +394,7 @@ export function InteractiveMap({
         animate: true,
       });
     } else {
-      const target = MUNICIPALITY_COORDS[selectedMunicipality];
+      const target = MUNICIPALITY_COORDS[selectedMunicipality] || MUNICIPALITY_COORDS['الوادي'];
       map.setView([target.lat, target.lng], target.zoom, { animate: true });
     }
   }, [selectedMunicipality, pickerMode]);
@@ -268,7 +407,9 @@ export function InteractiveMap({
 
     markersGroup.clearLayers();
 
-    const visibleRecords = records.filter((r) => layers[r.category]);
+    const visibleRecords = records.filter(
+      (r) => layers[r.category] && isValidCoord(r.lat, r.lng)
+    );
 
     visibleRecords.forEach((rec) => {
       const baseColor = getCategoryColor(rec.category);
@@ -325,11 +466,11 @@ export function InteractiveMap({
     });
   }, [records, layers, onSelectRecord, pickerMode]);
 
-  // Handle container resize cleanly
+  // Handle container height class changes cleanly
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const timer = window.setTimeout(() => map.invalidateSize(), 260);
+    const timer = window.setTimeout(() => map.invalidateSize({ animate: false }), 260);
     return () => window.clearTimeout(timer);
   }, [heightClass]);
 
@@ -341,7 +482,7 @@ export function InteractiveMap({
         animate: true,
       });
     } else {
-      const c = MUNICIPALITY_COORDS[target];
+      const c = MUNICIPALITY_COORDS[target] || MUNICIPALITY_COORDS['الوادي'];
       map.setView([c.lat, c.lng], c.zoom, { animate: true });
     }
   };
@@ -385,12 +526,51 @@ export function InteractiveMap({
               );
             })}
           </div>
+
+          {tilesLoading && !tileError && (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C8A24A]" />
+              جاري تحميل الخريطة...
+            </span>
+          )}
         </div>
       )}
 
       {/* Main Map Frame */}
-      <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-[#EFECE4]">
-        <div ref={containerRef} className={`w-full z-0 ${heightClass}`} />
+      <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-[#EAE6DC] dark:bg-[#0B1528]">
+        <div
+          ref={containerRef}
+          className={`relative w-full z-0 ${heightClass}`}
+        />
+
+        {/* Tile load failure fallback notice */}
+        {tileError && (
+          <div className="absolute inset-x-3 top-14 z-[450] flex flex-wrap items-center justify-between gap-2 bg-white/95 backdrop-blur-sm border border-amber-300 rounded-xl px-3.5 py-2.5 shadow-lg text-xs text-slate-800">
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0" />
+              تعذر تحميل بلاطات {FREE_TILE_CONFIG[baseLayer].label}. تحقق من الاتصال بالإنترنت.
+            </span>
+            <div className="flex items-center gap-1.5">
+              {baseLayer === 'osm' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectBaseLayer('satellite')}
+                  className="px-2.5 py-1 rounded-md bg-[#C8A24A] text-[#0B1528] text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                >
+                  التبديل للقمر الصناعي
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleRetryTiles}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0B1528] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+              >
+                <RefreshCw className="w-3 h-3" />
+                إعادة المحاولة
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Top-right category layer controls */}
         {showLayerControls && !pickerMode && (
