@@ -1,0 +1,300 @@
+{
+  "entities": {
+    "FieldRecord": {
+      "title": "FieldRecord",
+      "description": "سجل رصد ميداني للنظافة أو الإنارة العمومية أو التشجير في بلديات ولاية الوادي.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "رمز الرصد الميداني الفريد"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["cleanliness", "lighting", "afforestation"],
+          "description": "المحور القطاعي"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180,
+          "description": "عنوان البلاغ أو الموقع"
+        },
+        "municipality": {
+          "type": "string",
+          "enum": ["الوادي", "الرقيبة", "قمار", "جامعة", "الدبيلة"],
+          "description": "البلدية المعنية"
+        },
+        "neighborhood": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "الحي أو القطاع"
+        },
+        "street": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "الشارع أو المعلم القريب"
+        },
+        "lat": {
+          "type": "number",
+          "description": "خط العرض الجغرافي"
+        },
+        "lng": {
+          "type": "number",
+          "description": "خط الطول الجغرافي"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "in_progress", "completed"],
+          "description": "حالة التدخل"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["urgent", "medium", "normal"],
+          "description": "درجة الأولوية"
+        },
+        "assignedTeam": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "الجهة أو الفرقة المكلفة"
+        },
+        "reportedAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "description": "تاريخ ووقت الرصد الميداني بصيغة ISO"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "الملاحظات والتوجيهات"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["wilaya"],
+          "description": "نطاق العرض التشغيلي داخل الولاية"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "معرف المستخدم الذي أنشأ السجل"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "الطابع الزمني الرسمي للإنشاء"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "الطابع الزمني الرسمي لآخر تعديل"
+        },
+        "beforeImage": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "رابط آمن لصورة المعاينة قبل التدخل"
+        },
+        "afterImage": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "رابط آمن لصورة المعاينة بعد التدخل"
+        },
+        "cleanlinessType": {
+          "type": "string",
+          "enum": ["نقطة سوداء", "مخلفات بناء", "حاوية ممتلئة"]
+        },
+        "lightingFaultType": {
+          "type": "string",
+          "enum": ["مصباح تالف", "كابل مقطوع", "خزانة تحكم", "تخريب"]
+        },
+        "lightingAxis": {
+          "type": "string",
+          "enum": ["المحاور الكبرى", "الأحياء السكنية", "محيط المؤسسات"]
+        },
+        "affectedPolesCount": {
+          "type": "number"
+        },
+        "treeSpecies": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "plantedCount": {
+          "type": "number"
+        },
+        "survivingCount": {
+          "type": "number"
+        },
+        "lastIrrigationDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "needsMaintenance": {
+          "type": "boolean"
+        },
+        "maintenanceReason": {
+          "type": "string",
+          "maxLength": 240
+        }
+      },
+      "required": [
+        "code",
+        "category",
+        "title",
+        "municipality",
+        "neighborhood",
+        "street",
+        "lat",
+        "lng",
+        "status",
+        "priority",
+        "assignedTeam",
+        "reportedAt",
+        "notes",
+        "visibility",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "سجل تدقيق غير قابل للتعديل أو الحذف لتوثيق كل العمليات الميدانية.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "action": {
+          "type": "string",
+          "enum": ["create", "status_update", "delete", "seed"]
+        },
+        "recordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recordCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 280
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["wilaya"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "actorUid",
+        "actorName",
+        "action",
+        "recordId",
+        "recordCode",
+        "summary",
+        "visibility",
+        "createdAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "الملف الشخصي المعزول للمستخدمين (يحتوي على بيانات شخصية مثل البريد الإلكتروني).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["field_officer", "admin"]
+        },
+        "municipality": {
+          "type": "string",
+          "enum": ["الوادي", "الرقيبة", "قمار", "جامعة", "الدبيلة"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "role",
+        "municipality",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "سجل صلاحيات المشرفين (للقراءة فقط من العميل وتتم إدارته من وحدة تحكم Firebase).",
+      "type": "object",
+      "properties": {
+        "granted": {
+          "type": "boolean"
+        }
+      },
+      "required": ["granted"]
+    }
+  },
+  "firestore": {
+    "/field_records/{recordId}": {
+      "schema": { "$ref": "#/entities/FieldRecord" },
+      "description": "سجلات الرصد الميداني المشتركة على مستوى ولاية الوادي."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "سجل التدقيق الرسمي غير القابل للتعديل أو الحذف."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "الملفات الشخصية الخاصة للمستخدمين مع عزل كامل للبريد الإلكتروني."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "مجموعة مرجعية لصلاحيات الإدارة."
+    }
+  }
+}

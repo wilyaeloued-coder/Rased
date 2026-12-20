@@ -23,6 +23,7 @@ interface AddRecordModalProps {
   existingRecords: FieldRecord[];
   defaultCategory?: PillarCategory;
   defaultMunicipality?: 'الكل' | MunicipalityName;
+  cloudMode?: boolean;
 }
 
 export function AddRecordModal({
@@ -32,6 +33,7 @@ export function AddRecordModal({
   existingRecords,
   defaultCategory = 'cleanliness',
   defaultMunicipality = 'الوادي',
+  cloudMode = false,
 }: AddRecordModalProps) {
   const initMun: MunicipalityName =
     defaultMunicipality === 'الكل' ? 'الوادي' : defaultMunicipality;
@@ -94,12 +96,16 @@ export function AddRecordModal({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) {
-      setErrorMsg('يرجى إدخال عنوان أو وصف مختصر للبلاغ الميداني.');
+    if (title.trim().length < 3) {
+      setErrorMsg('يرجى إدخال عنوان واضح للبلاغ (3 أحرف على الأقل).');
       return;
     }
-    if (!neighborhood.trim()) {
+    if (neighborhood.trim().length < 2) {
       setErrorMsg('يرجى تحديد الحي أو القطاع.');
+      return;
+    }
+    if (category === 'afforestation' && Number(survivingCount) > Number(plantedCount)) {
+      setErrorMsg('عدد الأشجار الناجية لا يمكن أن يتجاوز العدد المغروس.');
       return;
     }
 
@@ -158,11 +164,13 @@ export function AddRecordModal({
 
       <div className="relative w-full max-w-2xl max-h-[90vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-[#0F172A] text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-[#0B1528] text-white px-6 py-4 flex items-center justify-between shrink-0">
           <div>
             <h2 className="font-display text-lg font-bold">إضافة بلاغ / رصد ميداني جديد</h2>
             <p className="text-xs text-slate-300 mt-0.5">
-              يُحفظ السجل محلياً ويظهر فوراً على لوحة القيادة والخريطة الميدانية
+              {cloudMode
+                ? 'يُحفظ السجل فورياً في قاعدة البيانات السحابية ويُوثَّق في سجل التدقيق الرسمي'
+                : 'يُحفظ السجل محلياً ويظهر فوراً على لوحة القيادة والخريطة الميدانية'}
             </p>
           </div>
           <button

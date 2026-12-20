@@ -3,14 +3,14 @@
 
 @layer base {
   :root {
-    --color-navy: #0F172A;
-    --color-navy-soft: #1E293B;
+    --color-navy: #0B1528;
+    --color-navy-soft: #16243D;
     --color-gold: #C8A24A;
-    --color-gold-dark: #A68232;
-    --color-canvas: #F1F5F9;
+    --color-gold-dark: #9D792B;
+    --color-canvas: #F4F2EC;
     --color-surface: #FFFFFF;
-    --color-surface-muted: #F8FAFC;
-    --color-border: #E2E8F0;
+    --color-surface-muted: #FAF9F5;
+    --color-border: #E5DEC9;
     --color-success: #16A34A;
     --color-warning: #D97706;
     --color-danger: #DC2626;
@@ -19,11 +19,25 @@
   html {
     font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
     direction: rtl;
+    background-color: #F4F2EC;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
   }
+}
+
+/* Subtle El Oued architectural border motif for official headers */
+.eloued-gold-rule {
+  background-image: linear-gradient(
+    to left,
+    transparent,
+    rgba(200, 162, 74, 0.75) 20%,
+    rgba(200, 162, 74, 0.95) 50%,
+    rgba(200, 162, 74, 0.75) 80%,
+    transparent
+  );
+  height: 2px;
 }
 
 .tabular-nums {

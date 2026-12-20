@@ -36,6 +36,9 @@ interface RecordDetailDrawerProps {
   onUpdateStatus: (id: string, newStatus: RecordStatus) => void;
   onUpdateImage: (id: string, which: 'before' | 'after', dataUrl: string) => void;
   onDelete: (id: string) => void;
+  cloudMode?: boolean;
+  isAdmin?: boolean;
+  currentUserId?: string | null;
 }
 
 export function RecordDetailDrawer({
@@ -44,10 +47,19 @@ export function RecordDetailDrawer({
   onUpdateStatus,
   onUpdateImage,
   onDelete,
+  cloudMode = false,
+  isAdmin = false,
+  currentUserId = null,
 }: RecordDetailDrawerProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!record) return null;
+
+  const isLockedForUser = cloudMode && !isAdmin && record.status === 'completed';
+  const canDelete =
+    !cloudMode ||
+    isAdmin ||
+    (record.ownerId === currentUserId && record.status !== 'completed');
 
   const elapsed = getElapsedHours(record.reportedAt);
   const survival = getSurvivalRate(record);
@@ -120,9 +132,16 @@ export function RecordDetailDrawer({
           </div>
 
           {/* Direct Status Action Controls */}
-          <div className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-4">
-            <div className="text-xs font-bold text-slate-700 mb-3">
-              تحديث حالة التدخل الميداني مباشرة
+          <div className="bg-[#FAF9F5] border border-[#E5DEC9] rounded-xl p-4">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="text-xs font-bold text-[#0B1528]">
+                تحديث حالة التدخل الميداني مباشرة
+              </div>
+              {isLockedForUser && (
+                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                  سجل مغلق ومؤرشف
+                </span>
+              )}
             </div>
             <div className="grid grid-cols-3 gap-2">
               {(
@@ -138,12 +157,13 @@ export function RecordDetailDrawer({
                   <button
                     key={item.key}
                     type="button"
+                    disabled={isLockedForUser}
                     onClick={() => onUpdateStatus(record.id, item.key)}
-                    className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg border text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg border text-xs font-bold transition-colors whitespace-nowrap ${
                       isActive
                         ? item.activeCls
                         : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
+                    } ${isLockedForUser ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
                     {item.label}
@@ -151,6 +171,11 @@ export function RecordDetailDrawer({
                 );
               })}
             </div>
+            {isLockedForUser && (
+              <p className="text-[11px] text-slate-600 mt-2.5 leading-relaxed">
+                هذا البلاغ مكتمل ومؤرشف رسمياً. تعديل حالته أو حذفه متاح فقط لمشرف الولاية.
+              </p>
+            )}
             <div className="mt-4 pt-3 border-t border-slate-200/80">
               <StatusProgressSteps status={record.status} />
             </div>
@@ -368,7 +393,11 @@ export function RecordDetailDrawer({
 
         {/* Footer */}
         <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
-          {!confirmDelete ? (
+          {!canDelete ? (
+            <span className="text-[11px] text-slate-400 font-medium">
+              الحذف متاح لمنشئ البلاغ قبل الإغلاق أو للمشرف
+            </span>
+          ) : !confirmDelete ? (
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
@@ -403,7 +432,7 @@ export function RecordDetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
+            className="px-5 py-2 rounded-lg bg-[#0B1528] hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
           >
             إغلاق
           </button>

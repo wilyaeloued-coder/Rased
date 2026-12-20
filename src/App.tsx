@@ -5,6 +5,7 @@ import {
   Lightbulb,
   Trees,
   Map as MapIcon,
+  ClipboardList,
   Search,
   Plus,
   Printer,
@@ -15,10 +16,19 @@ import {
   X,
   RotateCcw,
   CheckCircle2,
-  ShieldCheck,
+  LogIn,
+  LogOut,
+  Cloud,
+  CloudOff,
+  AlertCircle,
+  Loader2,
+  UploadCloud,
 } from 'lucide-react';
 import {
   MUNICIPALITIES,
+  STATUS_LABELS,
+  type AuditActionType,
+  type AuditLogEntry,
   type FieldRecord,
   type GlobalFilters,
   type MunicipalityName,
@@ -28,30 +38,90 @@ import {
 } from './types/rasd';
 import { loadRecords, resetRecordsToSeed, saveRecords } from './utils/storage';
 import { getElapsedHours } from './utils/formatters';
+import { useAuth } from './contexts/AuthContext';
+import {
+  createFieldRecordInCloud,
+  deleteFieldRecordInCloud,
+  seedInitialRecordsToFirestore,
+  subscribeAuditLogs,
+  subscribeFieldRecords,
+  updateFieldRecordStatusInCloud,
+} from './services/firestoreService';
 import { OverviewView } from './components/OverviewView';
 import { CleanlinessView } from './components/CleanlinessView';
 import { LightingView } from './components/LightingView';
 import { AfforestationView } from './components/AfforestationView';
 import { FullMapView } from './components/FullMapView';
+import { AuditLogView } from './components/AuditLogView';
 import { RecordDetailDrawer } from './components/RecordDetailDrawer';
 import { AddRecordModal } from './components/AddRecordModal';
 import { DataReportsModal } from './components/DataReportsModal';
 import { PrintableExecutiveReport } from './components/PrintableExecutiveReport';
+import { ElOuedEmblem } from './components/ElOuedEmblem';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
+
+const LOCAL_PHOTO_OVERRIDES_KEY = 'rasd_eloued_local_photos_v1';
 
 const NAV_ITEMS: Array<{
   id: NavigationSection;
   label: string;
+  shortLabel: string;
   icon: typeof LayoutDashboard;
 }> = [
-  { id: 'overview', label: 'لوحة القيادة التنفيذية', icon: LayoutDashboard },
-  { id: 'cleanliness', label: 'النظافة ورفع النفايات', icon: Trash2 },
-  { id: 'lighting', label: 'الإنارة العمومية', icon: Lightbulb },
-  { id: 'afforestation', label: 'التشجير والمساحات الخضراء', icon: Trees },
-  { id: 'map', label: 'الخريطة الميدانية الشاملة', icon: MapIcon },
+  { id: 'overview', label: 'لوحة القيادة التنفيذية', shortLabel: 'الرئيسية', icon: LayoutDashboard },
+  { id: 'cleanliness', label: 'النظافة ورفع النفايات', shortLabel: 'النظافة', icon: Trash2 },
+  { id: 'lighting', label: 'الإنارة العمومية', shortLabel: 'الإنارة', icon: Lightbulb },
+  { id: 'afforestation', label: 'التشجير والمساحات الخضراء', shortLabel: 'التشجير', icon: Trees },
+  { id: 'map', label: 'الخريطة الميدانية الشاملة', shortLabel: 'الخريطة', icon: MapIcon },
+  { id: 'audit', label: 'سجل التدقيق والمتابعة', shortLabel: 'التدقيق', icon: ClipboardList },
 ];
 
+type PhotoOverrideMap = Record<string, { beforeImage?: string; afterImage?: string }>;
+
+function loadPhotoOverrides(): PhotoOverrideMap {
+  try {
+    const raw = localStorage.getItem(LOCAL_PHOTO_OVERRIDES_KEY);
+    return raw ? (JSON.parse(raw) as PhotoOverrideMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePhotoOverrides(map: PhotoOverrideMap): void {
+  try {
+    localStorage.setItem(LOCAL_PHOTO_OVERRIDES_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota
+  }
+}
+
 export default function App() {
-  const [records, setRecords] = useState<FieldRecord[]>(() => loadRecords());
+  const {
+    user,
+    profile,
+    authReady,
+    isAdmin,
+    isVerified,
+    cloudReachable,
+    authBusy,
+    authError,
+    signInWithGoogle,
+    signOutUser,
+    clearAuthError,
+  } = useAuth();
+
+  // Local state (used seamlessly when signed out / offline preview)
+  const [localRecords, setLocalRecords] = useState<FieldRecord[]>(() => loadRecords());
+  const [localAuditLogs, setLocalAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [photoOverrides, setPhotoOverrides] = useState<PhotoOverrideMap>(() => loadPhotoOverrides());
+
+  // Cloud Firestore state (active when authenticated + verified)
+  const [cloudRecords, setCloudRecords] = useState<FieldRecord[] | null>(null);
+  const [cloudAuditLogs, setCloudAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const [seedingCloud, setSeedingCloud] = useState(false);
+
   const [activeSection, setActiveSection] = useState<NavigationSection>('overview');
   const [presentationMode, setPresentationMode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -70,12 +140,51 @@ export default function App() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [addModalCategory, setAddModalCategory] = useState<PillarCategory>('cleanliness');
   const [isDataModalOpen, setIsDataModalOpen] = useState(false);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
 
-  // Persist to localStorage on change
+  const cloudMode = Boolean(authReady && user && isVerified && cloudReachable);
+  const actorName = profile?.displayName || user?.displayName || 'مستخدم المنظومة';
+
+  // Persist local preview records only when not in cloud mode
   useEffect(() => {
-    saveRecords(records);
-  }, [records]);
+    saveRecords(localRecords);
+  }, [localRecords]);
+
+  useEffect(() => {
+    savePhotoOverrides(photoOverrides);
+  }, [photoOverrides]);
+
+  // Live Firestore subscriptions (strictly gated on authReady && user && isVerified)
+  useEffect(() => {
+    if (!authReady || !user || !isVerified || !cloudReachable) {
+      setCloudRecords(null);
+      setCloudAuditLogs([]);
+      setCloudError(null);
+      return;
+    }
+
+    setCloudError(null);
+    const unsubRecords = subscribeFieldRecords(
+      (items) => {
+        setCloudRecords(items);
+        setCloudError(null);
+      },
+      () => {
+        setCloudError('تعذر مزامنة السجلات السحابية. تأكد من صلاحيات الحساب أو اتصال الشبكة.');
+      }
+    );
+    const unsubLogs = subscribeAuditLogs(
+      (items) => setCloudAuditLogs(items),
+      () => {
+        // Non-blocking audit listener warning
+      }
+    );
+
+    return () => {
+      unsubRecords();
+      unsubLogs();
+    };
+  }, [authReady, user, isVerified, cloudReachable]);
 
   // Keyboard Escape handler
   useEffect(() => {
@@ -92,12 +201,32 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedRecordId, isAddModalOpen, isDataModalOpen, mobileMenuOpen, presentationMode]);
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
+  const showToast = (text: string, kind: 'ok' | 'err' = 'ok') => {
+    setToastMsg({ text, kind });
     window.setTimeout(() => {
-      setToastMsg((prev) => (prev === msg ? null : prev));
-    }, 3000);
+      setToastMsg((prev) => (prev?.text === text ? null : prev));
+    }, 3400);
   };
+
+  // Merge active dataset (cloud when signed in & synced, else local preview) + local photo previews
+  const records = useMemo(() => {
+    const source = cloudMode && cloudRecords !== null ? cloudRecords : localRecords;
+    return source.map((rec) => {
+      const ov = photoOverrides[rec.id];
+      if (!ov) return rec;
+      return {
+        ...rec,
+        ...(ov.beforeImage ? { beforeImage: ov.beforeImage } : {}),
+        ...(ov.afterImage ? { afterImage: ov.afterImage } : {}),
+      };
+    });
+  }, [cloudMode, cloudRecords, localRecords, photoOverrides]);
+
+  const auditLogs = useMemo(() => {
+    return cloudMode ? cloudAuditLogs : localAuditLogs;
+  }, [cloudMode, cloudAuditLogs, localAuditLogs]);
+
+  const cloudIsEmpty = cloudMode && cloudRecords !== null && cloudRecords.length === 0;
 
   // Unique neighborhoods list derived from active municipality scope
   const availableNeighborhoods = useMemo(() => {
@@ -194,10 +323,63 @@ export default function App() {
       .slice(0, 3);
   }, [filteredRecords]);
 
+  const appendLocalAudit = (
+    action: AuditActionType,
+    recordId: string,
+    recordCode: string,
+    summary: string
+  ) => {
+    const entry: AuditLogEntry = {
+      id: `local_log_${Date.now()}`,
+      actorUid: 'local_session',
+      actorName: 'جلسة معاينة محلية',
+      action,
+      recordId,
+      recordCode,
+      summary,
+      visibility: 'wilaya',
+      createdAt: new Date().toISOString(),
+    };
+    setLocalAuditLogs((prev) => [entry, ...prev].slice(0, 100));
+  };
+
   // CRUD Handlers
-  const handleAddRecord = (newRecord: FieldRecord) => {
-    setRecords((prev) => [newRecord, ...prev]);
-    // Switch municipality filter if the newly added record belongs to another municipality
+  const handleAddRecord = async (newRecord: FieldRecord) => {
+    // Store local image preview separately so base64 blobs are never sent to Firestore
+    if (newRecord.beforeImage && newRecord.beforeImage.startsWith('data:')) {
+      setPhotoOverrides((prev) => ({
+        ...prev,
+        [newRecord.id]: { ...prev[newRecord.id], beforeImage: newRecord.beforeImage },
+      }));
+    }
+
+    if (cloudMode && user) {
+      try {
+        await createFieldRecordInCloud(newRecord, user.uid, actorName);
+        if (
+          filters.municipality !== 'الكل' &&
+          filters.municipality !== newRecord.municipality
+        ) {
+          setFilters((prev) => ({
+            ...prev,
+            municipality: newRecord.municipality,
+            neighborhood: 'الكل',
+          }));
+        }
+        showToast(`تم حفظ الرصد ${newRecord.code} في قاعدة البيانات السحابية`);
+      } catch {
+        showToast('تعذر حفظ البلاغ في قاعدة البيانات. تحقق من الصلاحيات.', 'err');
+      }
+      return;
+    }
+
+    setLocalRecords((prev) => [newRecord, ...prev]);
+    appendLocalAudit(
+      'create',
+      newRecord.id,
+      newRecord.code,
+      `تسجيل بلاغ جديد (${newRecord.municipality} - ${newRecord.neighborhood}): ${newRecord.title}`
+    );
     if (
       filters.municipality !== 'الكل' &&
       filters.municipality !== newRecord.municipality
@@ -208,49 +390,119 @@ export default function App() {
         neighborhood: 'الكل',
       }));
     }
-    showToast(`تم تسجيل الرصد ${newRecord.code} بنجاح`);
+    showToast(`تم تسجيل الرصد ${newRecord.code} محلياً`);
   };
 
-  const handleUpdateStatus = (id: string, newStatus: RecordStatus) => {
-    setRecords((prev) =>
+  const handleUpdateStatus = async (id: string, newStatus: RecordStatus) => {
+    const target = records.find((r) => r.id === id);
+    if (!target) return;
+
+    if (cloudMode && user) {
+      if (!isAdmin && target.status === 'completed') {
+        showToast('السجل المكتمل مؤرشَف ولا يمكن تعديله إلا من طرف مشرف الولاية.', 'err');
+        return;
+      }
+      try {
+        await updateFieldRecordStatusInCloud(target, newStatus, user.uid, actorName);
+        showToast(`تم تحديث حالة ${target.code} إلى "${STATUS_LABELS[newStatus]}"`);
+      } catch {
+        showToast('تعذر تحديث الحالة في قاعدة البيانات.', 'err');
+      }
+      return;
+    }
+
+    setLocalRecords((prev) =>
       prev.map((r) =>
         r.id === id
           ? { ...r, status: newStatus, updatedAt: new Date().toISOString() }
           : r
       )
     );
+    appendLocalAudit(
+      'status_update',
+      target.id,
+      target.code,
+      `تغيير حالة السجل من "${STATUS_LABELS[target.status]}" إلى "${STATUS_LABELS[newStatus]}"`
+    );
     showToast('تم تحديث حالة التدخل الميداني');
   };
 
   const handleUpdateImage = (id: string, which: 'before' | 'after', dataUrl: string) => {
-    setRecords((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              ...(which === 'before' ? { beforeImage: dataUrl } : { afterImage: dataUrl }),
-              updatedAt: new Date().toISOString(),
-            }
-          : r
-      )
+    setPhotoOverrides((prev) => ({
+      ...prev,
+      [id]: {
+        ...prev[id],
+        ...(which === 'before' ? { beforeImage: dataUrl } : { afterImage: dataUrl }),
+      },
+    }));
+    if (!cloudMode) {
+      setLocalRecords((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                ...(which === 'before' ? { beforeImage: dataUrl } : { afterImage: dataUrl }),
+                updatedAt: new Date().toISOString(),
+              }
+            : r
+        )
+      );
+    }
+    showToast(
+      cloudMode
+        ? 'تم حفظ معاينة الصورة محلياً على هذا الجهاز (لا تُرفع كملف Base64 لقاعدة البيانات)'
+        : 'تم إرفاق الصورة الميدانية وحفظها محلياً'
     );
-    showToast('تم إرفاق الصورة الميدانية وحفظها محلياً');
   };
 
-  const handleDeleteRecord = (id: string) => {
-    setRecords((prev) => prev.filter((r) => r.id !== id));
+  const handleDeleteRecord = async (id: string) => {
+    const target = records.find((r) => r.id === id);
+    if (!target) return;
+
+    if (cloudMode && user) {
+      try {
+        await deleteFieldRecordInCloud(target, user.uid, actorName);
+        setSelectedRecordId(null);
+        showToast(`تم حذف السجل ${target.code} وتوثيق العملية`);
+      } catch {
+        showToast('تعذر حذف السجل. الحذف متاح للمشرف أو لمنشئ البلاغ قبل إغلاقه.', 'err');
+      }
+      return;
+    }
+
+    setLocalRecords((prev) => prev.filter((r) => r.id !== id));
+    appendLocalAudit(
+      'delete',
+      target.id,
+      target.code,
+      `حذف السجل الميداني (${target.municipality}): ${target.title}`
+    );
     setSelectedRecordId(null);
     showToast('تم حذف السجل الميداني');
   };
 
+  const handleSeedCloudData = async () => {
+    if (!user || !cloudMode) return;
+    setSeedingCloud(true);
+    try {
+      const count = await seedInitialRecordsToFirestore(user.uid, actorName);
+      showToast(`تم استيراد ${count} سجلات نموذجية لولاية الوادي إلى قاعدة البيانات`);
+    } catch {
+      showToast('تعذر استيراد البيانات النموذجية. تأكد من صلاحية الحساب.', 'err');
+    } finally {
+      setSeedingCloud(false);
+    }
+  };
+
   const handleImportRecords = (imported: FieldRecord[]) => {
-    setRecords(imported);
-    showToast(`تم استيراد ${imported.length} سجلاً بنجاح`);
+    setLocalRecords(imported);
+    showToast(`تم استيراد ${imported.length} سجلاً محلياً بنجاح`);
   };
 
   const handleResetDemo = () => {
     const fresh = resetRecordsToSeed();
-    setRecords(fresh);
+    setLocalRecords(fresh);
+    setPhotoOverrides({});
     setFilters({
       search: '',
       municipality: 'الوادي',
@@ -276,26 +528,25 @@ export default function App() {
   const currentSectionLabel =
     NAV_ITEMS.find((i) => i.id === activeSection)?.label || 'لوحة القيادة التنفيذية';
 
-  // Sidebar Content (reused for desktop fixed sidebar and mobile slide-over)
+  // Sidebar Content
   const renderSidebarContent = () => (
-    <div className="flex flex-col h-full bg-[#0F172A] text-white">
-      {/* Brand Block */}
-      <div className="px-5 py-5 border-b border-white/10">
+    <div className="flex flex-col h-full bg-[#0B1528] text-white">
+      {/* Official El Oued Heritage Brand Block */}
+      <div className="px-5 py-5 border-b border-[#C8A24A]/20">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#C8A24A] text-[#0F172A] flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
+          <ElOuedEmblem className="w-11 h-11 shrink-0" variant="dark" />
           <div className="min-w-0">
             <div className="font-display text-lg font-extrabold tracking-tight text-white leading-none">
               رصد الوادي
             </div>
-            <div className="text-[11px] text-[#C8A24A] font-medium mt-1 truncate">
-              النظافة · الإنارة · التشجير
+            <div className="text-[11px] text-[#C8A24A] font-semibold mt-1 truncate">
+              مدينة الألف قبة وقبة
             </div>
           </div>
         </div>
-        <div className="mt-3 text-[11px] text-slate-400 leading-relaxed">
-          المنظومة الولائية لمتابعة الخدمات الحضرية — ولاية الوادي
+        <div className="eloued-gold-rule my-3" />
+        <div className="text-[11px] text-slate-300 leading-relaxed">
+          المنظومة الولائية الرسمية لمتابعة النظافة والإنارة والتشجير
         </div>
       </div>
 
@@ -314,7 +565,7 @@ export default function App() {
               }}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? 'bg-[#C8A24A] text-[#0F172A]'
+                  ? 'bg-[#C8A24A] text-[#0B1528]'
                   : 'text-slate-300 hover:bg-white/10 hover:text-white'
               }`}
             >
@@ -325,8 +576,10 @@ export default function App() {
         })}
       </nav>
 
-      {/* Sidebar Bottom Tools */}
+      {/* Sidebar Bottom Tools & Cloud Status */}
       <div className="px-3 py-4 border-t border-white/10 space-y-2">
+        <PWAInstallButton />
+
         <button
           type="button"
           onClick={() => {
@@ -350,20 +603,40 @@ export default function App() {
           <span>طباعة التقرير التنفيذي</span>
         </button>
 
-        <div className="px-2 pt-2 text-[10px] text-slate-400 text-center">
-          نطاق المتابعة: {filters.municipality === 'الكل' ? 'الولاية' : `بلدية ${filters.municipality}`}
+        {/* Sync Status Card */}
+        <div className="mt-2 px-3 py-2.5 rounded-lg bg-white/5 border border-white/10 text-[11px] space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-bold text-slate-100">
+              {cloudMode ? (
+                <>
+                  <Cloud className="w-3.5 h-3.5 text-emerald-400" />
+                  مزامنة سحابية نشطة
+                </>
+              ) : (
+                <>
+                  <CloudOff className="w-3.5 h-3.5 text-[#C8A24A]" />
+                  وضع المعاينة المحلي
+                </>
+              )}
+            </span>
+          </div>
+          <div className="text-[10px] text-slate-400 truncate">
+            {cloudMode
+              ? `${actorName} · ${isAdmin ? 'مشرف الولاية' : 'عون ميداني'}`
+              : `نطاق المتابعة: ${filters.municipality === 'الكل' ? 'الولاية' : `بلدية ${filters.municipality}`}`}
+          </div>
         </div>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#F1F5F9] text-slate-900">
+    <div className="min-h-screen bg-[#F4F2EC] text-[#0B1528]">
       {/* Main Interactive Shell (hidden when printing) */}
       <div className="no-print flex min-h-screen">
         {/* Desktop Sidebar */}
         {!presentationMode && (
-          <aside className="hidden lg:block w-[264px] shrink-0 sticky top-0 h-screen">
+          <aside className="hidden lg:block w-[270px] shrink-0 sticky top-0 h-screen">
             {renderSidebarContent()}
           </aside>
         )}
@@ -375,7 +648,7 @@ export default function App() {
               className="absolute inset-0 bg-slate-950/60"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <aside className="relative w-[272px] max-w-[85vw] h-full shadow-2xl z-10">
+            <aside className="relative w-[276px] max-w-[85vw] h-full shadow-2xl z-10">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
@@ -389,11 +662,10 @@ export default function App() {
           </div>
         )}
 
-        {/* Right/Main Workspace Column */}
+        {/* Main Workspace Column */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Executive Top Bar */}
-          <header className="sticky top-0 z-30 bg-[#0F172A] text-white border-b border-white/10 px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            {/* Brand/Section Title Zone */}
+          <header className="sticky top-0 z-30 bg-[#0B1528] text-white border-b border-[#C8A24A]/30 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {!presentationMode && (
                 <button
@@ -405,16 +677,20 @@ export default function App() {
                   <Menu className="w-5 h-5" />
                 </button>
               )}
-
-              <h1 className="font-display text-base sm:text-lg font-extrabold text-white truncate whitespace-nowrap">
-                {presentationMode ? 'رصد الوادي — وضع العرض التنفيذي' : currentSectionLabel}
-              </h1>
+              {presentationMode && (
+                <ElOuedEmblem className="w-9 h-9 shrink-0 hidden sm:block" variant="dark" />
+              )}
+              <div className="min-w-0">
+                <h1 className="font-display text-sm sm:text-base lg:text-lg font-extrabold text-white truncate whitespace-nowrap">
+                  {presentationMode ? 'رصد الوادي — وضع العرض التنفيذي' : currentSectionLabel}
+                </h1>
+              </div>
             </div>
 
             {/* Action Controls Zone */}
             <div className="flex items-center gap-2 shrink-0">
               {presentationMode && (
-                <div className="hidden md:flex items-center gap-1 ml-2 bg-white/10 p-1 rounded-lg">
+                <div className="hidden xl:flex items-center gap-1 ml-2 bg-white/10 p-1 rounded-lg">
                   {NAV_ITEMS.map((item) => (
                     <button
                       key={item.id}
@@ -422,22 +698,43 @@ export default function App() {
                       onClick={() => setActiveSection(item.id)}
                       className={`px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap cursor-pointer ${
                         activeSection === item.id
-                          ? 'bg-[#C8A24A] text-[#0F172A]'
+                          ? 'bg-[#C8A24A] text-[#0B1528]'
                           : 'text-slate-200 hover:text-white'
                       }`}
                     >
-                      {item.id === 'overview'
-                        ? 'الرئيسية'
-                        : item.id === 'cleanliness'
-                          ? 'النظافة'
-                          : item.id === 'lighting'
-                            ? 'الإنارة'
-                            : item.id === 'afforestation'
-                              ? 'التشجير'
-                              : 'الخريطة'}
+                      {item.shortLabel}
                     </button>
                   ))}
                 </div>
+              )}
+
+              {/* Auth Control */}
+              {!presentationMode && authReady && (
+                user ? (
+                  <button
+                    type="button"
+                    onClick={() => void signOutUser()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                    title={`مسجل الدخول: ${user.email || actorName}`}
+                  >
+                    <LogOut className="w-3.5 h-3.5 text-[#C8A24A] shrink-0" />
+                    <span className="hidden md:inline max-w-[110px] truncate">{actorName}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void signInWithGoogle()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C8A24A]/60 bg-[#C8A24A]/15 hover:bg-[#C8A24A]/25 text-[#F7E7B8] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {authBusy ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    ) : (
+                      <LogIn className="w-3.5 h-3.5 text-[#C8A24A] shrink-0" />
+                    )}
+                    <span className="hidden sm:inline">دخول سحابي</span>
+                  </button>
+                )
               )}
 
               <button
@@ -445,7 +742,7 @@ export default function App() {
                 onClick={() => setPresentationMode((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                   presentationMode
-                    ? 'bg-[#C8A24A] text-[#0F172A] hover:bg-[#b8923f]'
+                    ? 'bg-[#C8A24A] text-[#0B1528] hover:bg-[#b8923f]'
                     : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
                 title="تفعيل أو إنهاء وضع العرض التنفيذي للشاشات الكبرى"
@@ -475,7 +772,7 @@ export default function App() {
                           : 'cleanliness'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C8A24A] hover:bg-[#b8923f] text-[#0F172A] text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C8A24A] hover:bg-[#b8923f] text-[#0B1528] text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
                   <span className="hidden sm:inline">إضافة بلاغ</span>
@@ -484,104 +781,152 @@ export default function App() {
             </div>
           </header>
 
-          {/* Global Filter Bar (Workspace Toolbar) */}
-          <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Search */}
-              <div className="relative flex-1 min-w-[200px] max-w-md">
-                <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={filters.search}
-                  onChange={(e) =>
-                    setFilters((prev) => ({ ...prev, search: e.target.value }))
-                  }
-                  placeholder="بحث برمز النقطة، الحي، الشارع، أو الجهة المكلفة..."
-                  className="w-full pr-9 pl-3 py-1.5 rounded-lg border border-slate-300 bg-[#F8FAFC] focus:bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 focus:border-[#C8A24A]"
-                />
+          {/* Offline Notice */}
+          <OfflineIndicator />
+
+          {/* Auth / Cloud Notices */}
+          {authError && (
+            <div className="bg-red-50 border-b border-red-200 px-4 sm:px-6 py-2 text-xs text-[#DC2626] flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {authError}
+              </span>
+              <button
+                type="button"
+                onClick={clearAuthError}
+                className="text-red-700 hover:underline font-bold cursor-pointer shrink-0"
+              >
+                إغلاق
+              </button>
+            </div>
+          )}
+
+          {cloudError && (
+            <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 text-xs text-amber-900 flex items-center gap-2 font-semibold">
+              <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0" />
+              <span>{cloudError}</span>
+            </div>
+          )}
+
+          {/* Empty Cloud DB Prompt (Explicit user action — never auto-seeds on mount) */}
+          {cloudIsEmpty && !presentationMode && (
+            <div className="bg-[#FAF9F5] border-b border-[#E5DEC9] px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-[#0B1528] leading-relaxed">
+                <strong className="font-display">قاعدة البيانات السحابية متصلة وفارغة حالياً.</strong>{' '}
+                يمكنك إضافة بلاغ جديد يدوياً أو استيراد 10 سجلات ميدانية نموذجية لولاية الوادي لبدء التشغيل الفوري.
               </div>
-
-              {/* Municipality selector */}
-              <select
-                value={filters.municipality}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    municipality: e.target.value as 'الكل' | MunicipalityName,
-                    neighborhood: 'الكل',
-                  }))
-                }
-                aria-label="تصفية حسب البلدية"
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
+              <button
+                type="button"
+                disabled={seedingCloud}
+                onClick={() => void handleSeedCloudData()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#0B1528] hover:bg-slate-800 text-white text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60 shrink-0"
               >
-                <option value="الكل">جميع بلديات الولاية</option>
-                {MUNICIPALITIES.map((mun) => (
-                  <option key={mun} value={mun}>
-                    بلدية {mun}
-                  </option>
-                ))}
-              </select>
+                {seedingCloud ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C8A24A]" />
+                ) : (
+                  <UploadCloud className="w-3.5 h-3.5 text-[#C8A24A]" />
+                )}
+                استيراد 10 سجلات نموذجية
+              </button>
+            </div>
+          )}
 
-              {/* Neighborhood selector */}
-              <select
-                value={filters.neighborhood}
-                onChange={(e) =>
-                  setFilters((prev) => ({ ...prev, neighborhood: e.target.value }))
-                }
-                aria-label="تصفية حسب الحي"
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
-              >
-                <option value="الكل">كل الأحياء</option>
-                {availableNeighborhoods.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
+          {/* Global Filter Bar (hidden on Audit section) */}
+          {activeSection !== 'audit' && (
+            <div className="bg-white border-b border-[#E5DEC9] px-4 sm:px-6 py-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative flex-1 min-w-[200px] max-w-md">
+                  <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={filters.search}
+                    onChange={(e) =>
+                      setFilters((prev) => ({ ...prev, search: e.target.value }))
+                    }
+                    placeholder="بحث برمز النقطة، الحي، الشارع، أو الجهة المكلفة..."
+                    className="w-full pr-9 pl-3 py-1.5 rounded-lg border border-slate-300 bg-[#FAF9F5] focus:bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 focus:border-[#C8A24A]"
+                  />
+                </div>
 
-              {/* Status selector */}
-              <select
-                value={filters.status}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    status: e.target.value as 'الكل' | RecordStatus,
-                  }))
-                }
-                aria-label="تصفية حسب الحالة"
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
-              >
-                <option value="الكل">كل الحالات</option>
-                <option value="new">جديد</option>
-                <option value="in_progress">قيد المعالجة</option>
-                <option value="completed">مكتمل</option>
-              </select>
-
-              {hasActiveExtraFilters && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFilters({
-                      search: '',
-                      municipality: 'الوادي',
+                <select
+                  value={filters.municipality}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      municipality: e.target.value as 'الكل' | MunicipalityName,
                       neighborhood: 'الكل',
-                      axis: 'الكل',
-                      status: 'الكل',
-                    })
+                    }))
                   }
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#DC2626] hover:bg-red-50 transition-colors cursor-pointer"
+                  aria-label="تصفية حسب البلدية"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0B1528] focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  إعادة تعيين
-                </button>
-              )}
+                  <option value="الكل">جميع بلديات الولاية</option>
+                  {MUNICIPALITIES.map((mun) => (
+                    <option key={mun} value={mun}>
+                      بلدية {mun}
+                    </option>
+                  ))}
+                </select>
 
-              <div className="mr-auto hidden xl:flex items-center gap-2 text-xs text-slate-500 tabular-nums">
-                <span>السجلات المعروضة:</span>
-                <strong className="text-[#0F172A]">{filteredRecords.length}</strong>
+                <select
+                  value={filters.neighborhood}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, neighborhood: e.target.value }))
+                  }
+                  aria-label="تصفية حسب الحي"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
+                >
+                  <option value="الكل">كل الأحياء</option>
+                  {availableNeighborhoods.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={filters.status}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      status: e.target.value as 'الكل' | RecordStatus,
+                    }))
+                  }
+                  aria-label="تصفية حسب الحالة"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
+                >
+                  <option value="الكل">كل الحالات</option>
+                  <option value="new">جديد</option>
+                  <option value="in_progress">قيد المعالجة</option>
+                  <option value="completed">مكتمل</option>
+                </select>
+
+                {hasActiveExtraFilters && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFilters({
+                        search: '',
+                        municipality: 'الوادي',
+                        neighborhood: 'الكل',
+                        axis: 'الكل',
+                        status: 'الكل',
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#DC2626] hover:bg-red-50 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    إعادة تعيين
+                  </button>
+                )}
+
+                <div className="mr-auto hidden xl:flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+                  <span>السجلات المعروضة:</span>
+                  <strong className="text-[#0B1528]">{filteredRecords.length}</strong>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Active Page Viewport */}
           <main className={`flex-1 ${presentationMode ? 'p-5 sm:p-6' : 'p-4 sm:p-6'} max-w-[1600px] w-full mx-auto`}>
@@ -599,7 +944,7 @@ export default function App() {
               <CleanlinessView
                 records={filteredRecords}
                 onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
-                onUpdateStatus={handleUpdateStatus}
+                onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
                 onOpenAddModal={() => openAddModalFor('cleanliness')}
               />
             )}
@@ -608,7 +953,7 @@ export default function App() {
               <LightingView
                 records={filteredRecords}
                 onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
-                onUpdateStatus={handleUpdateStatus}
+                onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
                 onOpenAddModal={() => openAddModalFor('lighting')}
               />
             )}
@@ -617,7 +962,7 @@ export default function App() {
               <AfforestationView
                 records={filteredRecords}
                 onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
-                onUpdateStatus={handleUpdateStatus}
+                onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
                 onOpenAddModal={() => openAddModalFor('afforestation')}
               />
             )}
@@ -631,6 +976,14 @@ export default function App() {
                 presentationMode={presentationMode}
               />
             )}
+
+            {activeSection === 'audit' && (
+              <AuditLogView
+                logs={auditLogs}
+                cloudMode={cloudMode}
+                isAdmin={isAdmin}
+              />
+            )}
           </main>
         </div>
       </div>
@@ -639,9 +992,12 @@ export default function App() {
       <RecordDetailDrawer
         record={selectedRecord}
         onClose={() => setSelectedRecordId(null)}
-        onUpdateStatus={handleUpdateStatus}
+        onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
         onUpdateImage={handleUpdateImage}
-        onDelete={handleDeleteRecord}
+        onDelete={(id) => void handleDeleteRecord(id)}
+        cloudMode={cloudMode}
+        isAdmin={isAdmin}
+        currentUserId={user?.uid || null}
       />
 
       {/* Add New Field Record Modal */}
@@ -649,10 +1005,11 @@ export default function App() {
         <AddRecordModal
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
-          onAdd={handleAddRecord}
+          onAdd={(rec) => void handleAddRecord(rec)}
           existingRecords={records}
           defaultCategory={addModalCategory}
           defaultMunicipality={filters.municipality}
+          cloudMode={cloudMode}
         />
       )}
 
@@ -674,14 +1031,22 @@ export default function App() {
         priorities={printPriorities}
       />
 
-      {/* Subtle Toast Confirmation */}
+      {/* Toast Notification */}
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-5 left-5 z-[1200] no-print flex items-center gap-2 bg-[#0F172A] text-white px-4 py-2.5 rounded-xl shadow-xl border border-[#C8A24A]/50 text-xs font-semibold"
+          className={`fixed bottom-5 left-5 z-[1200] no-print flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl border text-xs font-semibold ${
+            toastMsg.kind === 'err'
+              ? 'bg-[#7F1D1D] text-white border-red-400/50'
+              : 'bg-[#0B1528] text-white border-[#C8A24A]/50'
+          }`}
         >
-          <CheckCircle2 className="w-4 h-4 text-[#C8A24A] shrink-0" />
-          <span>{toastMsg}</span>
+          {toastMsg.kind === 'err' ? (
+            <AlertCircle className="w-4 h-4 text-red-300 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-[#C8A24A] shrink-0" />
+          )}
+          <span>{toastMsg.text}</span>
         </div>
       )}
     </div>

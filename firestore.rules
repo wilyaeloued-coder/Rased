@@ -1,0 +1,259 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'wilyaeloued@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function isValidSafeUrl(val) {
+      return val is string &&
+        val.size() <= 500 &&
+        (val.matches('^/src/assets/.*$') || val.matches('^https://.*$') || val.size() == 0);
+    }
+
+    // Strict validation blueprint for FieldRecord
+    function isValidFieldRecord(data) {
+      let requiredKeys = [
+        'code',
+        'category',
+        'title',
+        'municipality',
+        'neighborhood',
+        'street',
+        'lat',
+        'lng',
+        'status',
+        'priority',
+        'assignedTeam',
+        'reportedAt',
+        'notes',
+        'visibility',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'code',
+        'category',
+        'title',
+        'municipality',
+        'neighborhood',
+        'street',
+        'lat',
+        'lng',
+        'status',
+        'priority',
+        'assignedTeam',
+        'reportedAt',
+        'notes',
+        'visibility',
+        'ownerId',
+        'createdAt',
+        'updatedAt',
+        'beforeImage',
+        'afterImage',
+        'cleanlinessType',
+        'lightingFaultType',
+        'lightingAxis',
+        'affectedPolesCount',
+        'treeSpecies',
+        'plantedCount',
+        'survivingCount',
+        'lastIrrigationDate',
+        'needsMaintenance',
+        'maintenanceReason'
+      ];
+
+      return data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9\\-]+$') &&
+        data.category in ['cleanliness', 'lighting', 'afforestation'] &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
+        data.municipality in ['الوادي', 'الرقيبة', 'قمار', 'جامعة', 'الدبيلة'] &&
+        data.neighborhood is string && data.neighborhood.size() >= 2 && data.neighborhood.size() <= 80 &&
+        data.street is string && data.street.size() >= 2 && data.street.size() <= 200 &&
+        data.lat is number && data.lat >= 20 && data.lat <= 38 &&
+        data.lng is number && data.lng >= -2 && data.lng <= 12 &&
+        data.status in ['new', 'in_progress', 'completed'] &&
+        data.priority in ['urgent', 'medium', 'normal'] &&
+        data.assignedTeam is string && data.assignedTeam.size() >= 2 && data.assignedTeam.size() <= 140 &&
+        data.reportedAt is string && data.reportedAt.size() >= 10 && data.reportedAt.size() <= 40 &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.visibility == 'wilaya' &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('beforeImage' in data) || isValidSafeUrl(data.beforeImage)) &&
+        (!('afterImage' in data) || isValidSafeUrl(data.afterImage)) &&
+        (!('cleanlinessType' in data) || data.cleanlinessType in ['نقطة سوداء', 'مخلفات بناء', 'حاوية ممتلئة']) &&
+        (!('lightingFaultType' in data) || data.lightingFaultType in ['مصباح تالف', 'كابل مقطوع', 'خزانة تحكم', 'تخريب']) &&
+        (!('lightingAxis' in data) || data.lightingAxis in ['المحاور الكبرى', 'الأحياء السكنية', 'محيط المؤسسات']) &&
+        isValidOptionalNumber(data, 'affectedPolesCount', 0, 5000) &&
+        isValidOptionalString(data, 'treeSpecies', 120) &&
+        isValidOptionalNumber(data, 'plantedCount', 0, 100000) &&
+        isValidOptionalNumber(data, 'survivingCount', 0, 100000) &&
+        (!('plantedCount' in data) || !('survivingCount' in data) || data.survivingCount <= data.plantedCount) &&
+        isValidOptionalString(data, 'lastIrrigationDate', 20) &&
+        isValidOptionalBool(data, 'needsMaintenance') &&
+        isValidOptionalString(data, 'maintenanceReason', 240);
+    }
+
+    function isValidAuditLog(data) {
+      let requiredKeys = ['actorUid', 'actorName', 'action', 'recordId', 'recordCode', 'summary', 'visibility', 'createdAt'];
+      return data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(requiredKeys) &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 && data.actorUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100 &&
+        data.action in ['create', 'status_update', 'delete', 'seed'] &&
+        data.recordId is string && data.recordId.size() >= 1 && data.recordId.size() <= 128 && data.recordId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.recordCode is string && data.recordCode.size() >= 1 && data.recordCode.size() <= 24 &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 280 &&
+        data.visibility == 'wilaya' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      let requiredKeys = ['uid', 'displayName', 'email', 'role', 'municipality', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(requiredKeys) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role in ['field_officer', 'admin'] &&
+        data.municipality in ['الوادي', 'الرقيبة', 'قمار', 'جامعة', 'الدبيلة'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Operational wilaya field records (no PII stored here)
+    match /field_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (isAdmin() || existing().visibility == 'wilaya' || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.visibility == 'wilaya' || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isVerified() &&
+        isValidId(recordId) &&
+        isValidFieldRecord(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(recordId) &&
+        isValidFieldRecord(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'completed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'notes'])
+          )
+        );
+
+      allow delete: if isVerified() &&
+        isValidId(recordId) &&
+        (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && existing().status != 'completed')
+        );
+    }
+
+    // Immutable audit trail
+    match /audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (isAdmin() || existing().visibility == 'wilaya' || existing().actorUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.visibility == 'wilaya' || resource.data.actorUid == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(logId) &&
+        isValidAuditLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Isolated PII user profiles
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().role == 'field_officer');
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'municipality', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Trusted admin directory (managed only via console/server)
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}

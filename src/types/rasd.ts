@@ -17,7 +17,32 @@ export type NavigationSection =
   | 'cleanliness'
   | 'lighting'
   | 'afforestation'
-  | 'map';
+  | 'map'
+  | 'audit';
+
+export type AuditActionType = 'create' | 'status_update' | 'delete' | 'seed';
+
+export interface AuditLogEntry {
+  id: string;
+  actorUid: string;
+  actorName: string;
+  action: AuditActionType;
+  recordId: string;
+  recordCode: string;
+  summary: string;
+  visibility: 'wilaya';
+  createdAt: string; // ISO string for UI formatting
+}
+
+export interface UserProfile {
+  uid: string;
+  displayName: string;
+  email: string;
+  role: 'field_officer' | 'admin';
+  municipality: MunicipalityName;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
 
 export interface FieldRecord {
   id: string;
@@ -37,6 +62,10 @@ export interface FieldRecord {
   notes: string;
   beforeImage?: string;
   afterImage?: string;
+
+  // Cloud metadata (populated when synced with Firestore)
+  visibility?: 'wilaya';
+  ownerId?: string;
 
   // Cleanliness specific
   cleanlinessType?: CleanlinessType;
@@ -108,4 +137,11 @@ export const CATEGORY_LABELS: Record<PillarCategory, string> = {
   cleanliness: 'النظافة',
   lighting: 'الإنارة العمومية',
   afforestation: 'التشجير',
+};
+
+export const AUDIT_ACTION_LABELS: Record<AuditActionType, string> = {
+  create: 'إضافة بلاغ',
+  status_update: 'تحديث حالة',
+  delete: 'حذف سجل',
+  seed: 'استيراد أولي',
 };

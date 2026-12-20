@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0B1528"/>
+  <rect x="20" y="20" width="472" height="472" rx="96" stroke="#C8A24A" stroke-width="16"/>
+  <path d="M96 392V240C96 151.634 167.634 80 256 80C344.366 80 416 151.634 416 240V392" stroke="#C8A24A" stroke-opacity="0.35" stroke-width="8"/>
+  <circle cx="256" cy="112" r="14" fill="#C8A24A"/>
+  <!-- Left Dome -->
+  <path d="M118 330V278C118 244.8 143 218 174 218C205 218 230 244.8 230 278V330H118Z" fill="#E5DEC9"/>
+  <!-- Right Dome -->
+  <path d="M282 330V278C282 244.8 307 218 338 218C369 218 394 244.8 394 278V330H282Z" fill="#E5DEC9"/>
+  <!-- Center Grand Dome -->
+  <path d="M178 338V260C178 213.6 212 174.4 256 164C300 174.4 334 213.6 334 260V338H178Z" fill="#FFFFFF"/>
+  <!-- Central Arch -->
+  <path d="M230 338V286C230 271.6 241.6 260 256 260C270.4 260 282 271.6 282 286V338H230Z" fill="#0B1528"/>
+  <!-- Side Arches -->
+  <path d="M162 330V298C162 290.3 167.4 284 174 284C180.6 284 186 290.3 186 298V330H162Z" fill="#0B1528" fill-opacity="0.72"/>
+  <path d="M326 330V298C326 290.3 331.4 284 338 284C344.6 284 350 290.3 350 298V330H326Z" fill="#0B1528" fill-opacity="0.72"/>
+  <!-- Desert Dune Curve -->
+  <path d="M72 356C144 324 224 374 304 348C360 329.6 404 336 440 353.6V382C440 396.4 428.4 408 414 408H98C83.6 408 72 396.4 72 382V356Z" fill="#C8A24A"/>
+  <!-- Oasis Palm Fronds -->
+  <path d="M256 392C256 372 270 362 292 358" stroke="#16A34A" stroke-width="14" stroke-linecap="round"/>
+  <path d="M256 392C256 372 242 362 220 358" stroke="#16A34A" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="256" cy="396" r="10" fill="#16A34A"/>
+</svg>

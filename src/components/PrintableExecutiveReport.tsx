@@ -1,6 +1,7 @@
 import type { FieldRecord, MunicipalityName } from '../types/rasd';
 import { CATEGORY_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../types/rasd';
 import { formatArabicDate, getElapsedHours, getSurvivalRate } from '../utils/formatters';
+import { ElOuedEmblem } from './ElOuedEmblem';
 
 interface PrintableExecutiveReportProps {
   records: FieldRecord[];
@@ -29,27 +30,30 @@ export function PrintableExecutiveReport({
       : `بلدية ${selectedMunicipality}`;
 
   return (
-    <div className="print-only bg-white text-[#0F172A] p-2" dir="rtl">
+    <div className="print-only bg-white text-[#0B1528] p-2" dir="rtl">
       {/* Formal Government Header */}
-      <div className="border-b-2 border-[#0F172A] pb-4 mb-5 flex items-start justify-between">
-        <div>
-          <div className="text-[11px] font-semibold text-slate-600">
-            الجمهورية الجزائرية الديمقراطية الشعبية
-          </div>
-          <div className="text-sm font-bold text-[#0F172A] mt-0.5">
-            ولاية الوادي — خلية المتابعة والتنسيق الميداني
-          </div>
-          <h1 className="font-display text-xl font-extrabold text-[#0F172A] mt-2">
-            تقرير تنفيذي موجز: وضعية النظافة والإنارة العمومية والتشجير
-          </h1>
-          <div className="text-xs text-slate-600 mt-1">
-            النطاق الجغرافي: <strong>{scopeLabel}</strong> · تاريخ الإصدار:{' '}
-            <span className="tabular-nums">{formatArabicDate(new Date().toISOString())}</span>
+      <div className="border-b-2 border-[#0B1528] pb-4 mb-5 flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <ElOuedEmblem className="w-14 h-14 shrink-0" variant="print" />
+          <div>
+            <div className="text-[11px] font-bold text-slate-700">
+              الجمهورية الجزائرية الديمقراطية الشعبية
+            </div>
+            <div className="text-sm font-extrabold text-[#0B1528] mt-0.5">
+              ولاية الوادي — خلية المتابعة والتنسيق الميداني
+            </div>
+            <h1 className="font-display text-lg font-extrabold text-[#0B1528] mt-1.5">
+              تقرير تنفيذي موجز: وضعية النظافة والإنارة العمومية والتشجير
+            </h1>
+            <div className="text-xs text-slate-600 mt-1">
+              النطاق الجغرافي: <strong>{scopeLabel}</strong> · تاريخ الإصدار:{' '}
+              <span className="tabular-nums">{formatArabicDate(new Date().toISOString())}</span>
+            </div>
           </div>
         </div>
-        <div className="text-left shrink-0 border border-[#C8A24A] px-3 py-2 rounded">
-          <div className="font-display text-sm font-extrabold text-[#0F172A]">رصد الوادي</div>
-          <div className="text-[10px] text-[#A68232] font-semibold">المنظومة الولائية</div>
+        <div className="text-center shrink-0 border-2 border-[#C8A24A] bg-[#FAF9F5] px-3 py-2 rounded-lg">
+          <div className="font-display text-sm font-extrabold text-[#0B1528]">رصد الوادي</div>
+          <div className="text-[10px] text-[#9D792B] font-bold">المنظومة الولائية الرسمية</div>
         </div>
       </div>
 
