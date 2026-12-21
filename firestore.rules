@@ -59,6 +59,16 @@ service cloud.firestore {
         (val.matches('^/src/assets/.*$') || val.matches('^https://.*$') || val.size() == 0);
     }
 
+    function isElOuedMunicipality(m) {
+      return m in [
+        'الوادي', 'الرباح', 'وادي العلندة', 'البياضة', 'النخلة', 'قمار',
+        'كوينين', 'الرقيبة', 'الحمراية', 'تاغزوت', 'الدبيلة',
+        'حساني عبد الكريم', 'حاسي خليفة', 'طالب العربي', 'دوار الماء',
+        'سيدي عون', 'الطريفاوي', 'المقرن', 'بني قشة', 'ورماس',
+        'العقلة', 'أميه ونسة'
+      ];
+    }
+
     function isValidFieldMedia(data, slot) {
       let requiredKeys = ['slot', 'dataUrl', 'updatedAt'];
       return data.keys().hasAll(requiredKeys) &&
@@ -132,7 +142,7 @@ service cloud.firestore {
         data.code is string && data.code.size() >= 4 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9\\-]+$') &&
         data.category in ['cleanliness', 'lighting', 'afforestation'] &&
         data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
-        data.municipality in ['الوادي', 'الرقيبة', 'قمار', 'جامعة', 'الدبيلة'] &&
+        isElOuedMunicipality(data.municipality) &&
         data.neighborhood is string && data.neighborhood.size() >= 2 && data.neighborhood.size() <= 80 &&
         data.street is string && data.street.size() >= 2 && data.street.size() <= 200 &&
         data.lat is number && data.lat >= 20 && data.lat <= 38 &&
@@ -185,7 +195,7 @@ service cloud.firestore {
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
         data.role in ['field_officer', 'admin'] &&
-        data.municipality in ['الوادي', 'الرقيبة', 'قمار', 'جامعة', 'الدبيلة'] &&
+        isElOuedMunicipality(data.municipality) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }

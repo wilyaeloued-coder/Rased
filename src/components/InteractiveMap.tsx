@@ -20,7 +20,7 @@ import type {
 } from '../types/rasd';
 import {
   CATEGORY_LABELS,
-  MUNICIPALITIES,
+  CORE_MAP_MUNICIPALITIES,
   MUNICIPALITY_COORDS,
   STATUS_LABELS,
 } from '../types/rasd';
@@ -81,7 +81,7 @@ const FREE_TILE_CONFIG: Record<
   },
 };
 
-const PROVINCE_CENTER = { lat: 33.44, lng: 6.62, zoom: 9 };
+const PROVINCE_CENTER = { lat: 33.42, lng: 6.92, zoom: 10 };
 
 function isValidCoord(lat: unknown, lng: unknown): lat is number {
   return (
@@ -297,7 +297,7 @@ export function InteractiveMap({
     L.control.zoom({ position: 'topleft' }).addTo(map);
 
     const hubsGroup = L.layerGroup().addTo(map);
-    MUNICIPALITIES.forEach((mun) => {
+    CORE_MAP_MUNICIPALITIES.forEach((mun) => {
       const coord = MUNICIPALITY_COORDS[mun];
       const hubIcon = L.divIcon({
         className: 'municipality-hub-label',
@@ -878,7 +878,7 @@ export function InteractiveMap({
                   <MapPin className="w-3 h-3 text-[#D4AF37]" />
                   كل الولاية
                 </button>
-                {MUNICIPALITIES.map((mun) => (
+                {CORE_MAP_MUNICIPALITIES.map((mun) => (
                   <button
                     key={mun}
                     type="button"

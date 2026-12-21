@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ChangeEvent } from 'react';
 import { X, Upload, MapPin, Loader2 } from 'lucide-react';
 import {
-  EL_OUED_NEIGHBORHOODS,
+  getNeighborhoodsForMunicipality,
   MUNICIPALITIES,
   MUNICIPALITY_COORDS,
   type CleanlinessType,
@@ -41,12 +41,16 @@ export function AddRecordModal({
 
   const [category, setCategory] = useState<PillarCategory>(defaultCategory);
   const [municipality, setMunicipality] = useState<MunicipalityName>(initMun);
-  const [neighborhood, setNeighborhood] = useState<string>('وسط المدينة');
+  const [neighborhood, setNeighborhood] = useState<string>(
+    () => getNeighborhoodsForMunicipality(initMun)[0] || 'وسط المدينة'
+  );
   const [street, setStreet] = useState<string>('');
   const [title, setTitle] = useState<string>('');
   const [status, setStatus] = useState<RecordStatus>('new');
   const [priority, setPriority] = useState<PriorityLevel>('medium');
-  const [assignedTeam, setAssignedTeam] = useState<string>('وحدة التدخل الميداني — بلدية الوادي');
+  const [assignedTeam, setAssignedTeam] = useState<string>(
+    `وحدة التدخل الميداني — بلدية ${initMun}`
+  );
   const [notes, setNotes] = useState<string>('');
 
   // Pillar-specific
@@ -73,10 +77,15 @@ export function AddRecordModal({
 
   if (!isOpen) return null;
 
+  const municipalityNeighborhoods = getNeighborhoodsForMunicipality(municipality);
+
   const handleMunicipalityChange = (val: MunicipalityName) => {
     setMunicipality(val);
+    const nextHoods = getNeighborhoodsForMunicipality(val);
+    setNeighborhood(nextHoods[0] || '');
     setLat(MUNICIPALITY_COORDS[val].lat);
     setLng(MUNICIPALITY_COORDS[val].lng);
+    setAssignedTeam(`وحدة التدخل الميداني — بلدية ${val}`);
   };
 
   const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -100,8 +109,8 @@ export function AddRecordModal({
       setErrorMsg('يرجى إدخال عنوان واضح للبلاغ (3 أحرف على الأقل).');
       return;
     }
-    if (neighborhood.trim().length < 2) {
-      setErrorMsg('يرجى تحديد الحي أو القطاع.');
+    if (!municipalityNeighborhoods.includes(neighborhood)) {
+      setErrorMsg('يرجى اختيار حي تابع للبلدية المحددة من بلديات ولاية الوادي.');
       return;
     }
     if (category === 'afforestation' && Number(survivingCount) > Number(plantedCount)) {
@@ -255,21 +264,20 @@ export function AddRecordModal({
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                الحي / القطاع *
+                الحي / القطاع (بلدية {municipality}) *
               </label>
-              <input
-                list="eloued-neighborhoods-list"
-                type="text"
+              <select
                 value={neighborhood}
                 onChange={(e) => setNeighborhood(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50"
                 required
-              />
-              <datalist id="eloued-neighborhoods-list">
-                {EL_OUED_NEIGHBORHOODS.map((n) => (
-                  <option key={n} value={n} />
+              >
+                {municipalityNeighborhoods.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
                 ))}
-              </datalist>
+              </select>
             </div>
           </div>
 

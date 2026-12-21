@@ -122,16 +122,31 @@ export function generateNextCode(
 ): string {
   const prefix =
     category === 'cleanliness' ? 'CLN' : category === 'lighting' ? 'LGT' : 'AFF';
-  const munCode =
-    municipality === 'الوادي'
-      ? 'W39'
-      : municipality === 'الرقيبة'
-        ? 'RGH'
-        : municipality === 'قمار'
-          ? 'GMR'
-          : municipality === 'جامعة'
-            ? 'DJM'
-            : 'DBL';
+  const MUN_CODES: Record<string, string> = {
+    'الوادي': 'W39',
+    'الرباح': 'RBH',
+    'وادي العلندة': 'OEA',
+    'البياضة': 'BYD',
+    'النخلة': 'NKH',
+    'قمار': 'GMR',
+    'كوينين': 'KWN',
+    'الرقيبة': 'RGH',
+    'الحمراية': 'HMR',
+    'تاغزوت': 'TGZ',
+    'الدبيلة': 'DBL',
+    'حساني عبد الكريم': 'HAK',
+    'حاسي خليفة': 'HKH',
+    'طالب العربي': 'TLB',
+    'دوار الماء': 'DWM',
+    'سيدي عون': 'SDA',
+    'الطريفاوي': 'TRF',
+    'المقرن': 'MGR',
+    'بني قشة': 'BGQ',
+    'ورماس': 'WRM',
+    'العقلة': 'OGL',
+    'أميه ونسة': 'MWN',
+  };
+  const munCode = MUN_CODES[municipality] || 'W39';
 
   const codePrefix = `${prefix}-${munCode}-`;
   const existingCodes = new Set(records.map((r) => r.code.toUpperCase()));

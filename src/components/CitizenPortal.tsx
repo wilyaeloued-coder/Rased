@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import {
   CATEGORY_LABELS,
-  EL_OUED_NEIGHBORHOODS,
+  getNeighborhoodsForMunicipality,
   MUNICIPALITIES,
   MUNICIPALITY_COORDS,
   PRIORITY_LABELS,
@@ -238,8 +238,15 @@ export function CitizenPortal({
 
   const quickTrackSamples = useMemo(() => records.slice(0, 4), [records]);
 
+  const municipalityNeighborhoods = useMemo(
+    () => getNeighborhoodsForMunicipality(municipality),
+    [municipality]
+  );
+
   const handleMunicipalityChange = (next: MunicipalityName) => {
     setMunicipality(next);
+    const nextHoods = getNeighborhoodsForMunicipality(next);
+    setNeighborhood(nextHoods[0] || '');
     setCoords({
       lat: MUNICIPALITY_COORDS[next].lat,
       lng: MUNICIPALITY_COORDS[next].lng,
@@ -289,8 +296,8 @@ export function CitizenPortal({
       setFormError('يرجى كتابة وصف مختصر واضح للبلاغ (3 أحرف على الأقل).');
       return;
     }
-    if (neighborhood.trim().length < 2) {
-      setFormError('يرجى تحديد الحي أو القطاع.');
+    if (!municipalityNeighborhoods.includes(neighborhood)) {
+      setFormError('يرجى اختيار حي تابع للبلدية المحددة من بلديات ولاية الوادي.');
       return;
     }
 
@@ -428,7 +435,6 @@ export function CitizenPortal({
 
       {/* Main Content */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-5 sm:py-7 space-y-5">
-        <PWAInstallButton variant="banner" />
         {mode === 'report' ? (
           submittedRecord ? (
             /* Confirmation Card with Unique Tracking Number */
@@ -603,21 +609,20 @@ export function CitizenPortal({
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        الحي / القطاع *
+                        الحي / القطاع (بلدية {municipality}) *
                       </label>
-                      <input
-                        list="citizen-neighborhoods-list"
-                        type="text"
+                      <select
                         value={neighborhood}
                         onChange={(e) => setNeighborhood(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40"
                         required
-                      />
-                      <datalist id="citizen-neighborhoods-list">
-                        {EL_OUED_NEIGHBORHOODS.map((n) => (
-                          <option key={n} value={n} />
+                      >
+                        {municipalityNeighborhoods.map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
                         ))}
-                      </datalist>
+                      </select>
                     </div>
 
                     <div>
@@ -1010,6 +1015,9 @@ export function CitizenPortal({
           <span>تتبع بلاغي</span>
         </button>
       </nav>
+
+      {/* Prominent floating direct install card */}
+      <PWAInstallButton variant="floating" />
     </div>
   );
 }

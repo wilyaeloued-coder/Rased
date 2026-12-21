@@ -37,7 +37,6 @@ export function usePWAInstall() {
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
 
-    // Sync any prompt captured early in index.html before React mounted
     if (win.__deferredPWAInstallPrompt) {
       setDeferredPrompt(win.__deferredPWAInstallPrompt);
     }
@@ -74,20 +73,49 @@ export function usePWAInstall() {
     };
   }, []);
 
+  const waitForPromptEvent = (timeoutMs = 1200): Promise<BeforeInstallPromptEvent | null> => {
+    const win = window as WindowWithPWA;
+    const existing = deferredPrompt || win.__deferredPWAInstallPrompt || null;
+    if (existing) return Promise.resolve(existing);
+
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        window.removeEventListener('rasd:pwa-prompt-ready', onReady);
+        resolve(win.__deferredPWAInstallPrompt || null);
+      }, timeoutMs);
+
+      const onReady = () => {
+        window.clearTimeout(timer);
+        window.removeEventListener('rasd:pwa-prompt-ready', onReady);
+        resolve(win.__deferredPWAInstallPrompt || null);
+      };
+
+      window.addEventListener('rasd:pwa-prompt-ready', onReady);
+    });
+  };
+
   const promptInstall = async (): Promise<'installed' | 'dismissed' | 'ios' | 'unavailable'> => {
     if (isInstalled) return 'installed';
-    const win = window as WindowWithPWA;
-    const promptEvent = deferredPrompt || win.__deferredPWAInstallPrompt || null;
-    if (promptEvent) {
-      await promptEvent.prompt();
-      const choice = await promptEvent.userChoice;
-      win.__deferredPWAInstallPrompt = null;
-      setDeferredPrompt(null);
-      return choice.outcome === 'accepted' ? 'installed' : 'dismissed';
-    }
     if (isIOS) {
       setShowIOSGuide(true);
       return 'ios';
+    }
+
+    const win = window as WindowWithPWA;
+    const promptEvent = await waitForPromptEvent(1200);
+    if (promptEvent) {
+      setDeferredPrompt(promptEvent);
+      try {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        win.__deferredPWAInstallPrompt = null;
+        setDeferredPrompt(null);
+        return choice.outcome === 'accepted' ? 'installed' : 'dismissed';
+      } catch {
+        win.__deferredPWAInstallPrompt = null;
+        setDeferredPrompt(null);
+        return 'unavailable';
+      }
     }
     return 'unavailable';
   };
