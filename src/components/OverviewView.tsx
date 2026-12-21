@@ -46,10 +46,9 @@ export function OverviewView({
     const total = records.length;
     const lightingRecords = records.filter((r) => r.category === 'lighting');
     const lightingCompleted = lightingRecords.filter((r) => r.status === 'completed').length;
-    // Realistic municipal baseline: 84% base + proportional improvement from resolved faults
     const lightingCoverage =
       lightingRecords.length === 0
-        ? 92
+        ? 0
         : Math.min(
             99,
             Math.round(78 + (lightingCompleted / lightingRecords.length) * 20)

@@ -8,6 +8,7 @@ import {
   RotateCcw,
   CheckCircle2,
   AlertTriangle,
+  Trash2,
 } from 'lucide-react';
 import type { FieldRecord } from '../types/rasd';
 import {
@@ -21,8 +22,11 @@ interface DataReportsModalProps {
   onClose: () => void;
   records: FieldRecord[];
   onImportRecords: (records: FieldRecord[]) => void;
+  onClearAll: () => Promise<void> | void;
   onResetDemo: () => void;
   onPrintReport: () => void;
+  cloudMode?: boolean;
+  isAdmin?: boolean;
 }
 
 export function DataReportsModal({
@@ -30,15 +34,22 @@ export function DataReportsModal({
   onClose,
   records,
   onImportRecords,
+  onClearAll,
   onResetDemo,
   onPrintReport,
+  cloudMode = false,
+  isAdmin = false,
 }: DataReportsModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  const canClearAll = !cloudMode || isAdmin;
 
   if (!isOpen) return null;
 
@@ -212,43 +223,98 @@ export function DataReportsModal({
             </label>
           </div>
 
-          {/* Reset Demo Data */}
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-3">
-            <span className="text-[11px] text-slate-500">
-              إعادة ضبط البيانات التجريبية الافتراضية لبلدية الوادي والبلديات المجاورة
-            </span>
-            {!confirmReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:text-[#DC2626] hover:border-red-300 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                إعادة الضبط
-              </button>
-            ) : (
-              <div className="flex items-center gap-1.5 shrink-0">
+          {/* Clear All Data & Optional Demo Restore */}
+          <div className="pt-4 border-t border-slate-200 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[11px] text-slate-600 font-semibold">
+                {cloudMode
+                  ? 'تفريغ جميع البلاغات المسجلة في قاعدة البيانات السحابية للبدء من الصفر'
+                  : 'تفريغ جميع البيانات المحلية المسجلة للبدء من الصفر'}
+              </span>
+              {!canClearAll ? (
+                <span className="text-[10px] text-slate-400 shrink-0">للمشرف فقط</span>
+              ) : !confirmClear ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    onResetDemo();
-                    setConfirmReset(false);
-                    setFeedback({
-                      type: 'success',
-                      text: 'تمت إعادة تحميل البيانات النموذجية الأساسية بنجاح.',
-                    });
-                  }}
-                  className="px-2.5 py-1.5 rounded-md bg-[#DC2626] text-white text-xs font-bold cursor-pointer"
+                  disabled={records.length === 0}
+                  onClick={() => setConfirmClear(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-300 bg-red-50 text-[#DC2626] hover:bg-red-100 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  تأكيد
+                  <Trash2 className="w-3.5 h-3.5" />
+                  تفريغ الكل
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="px-2.5 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
+              ) : (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={clearing}
+                    onClick={async () => {
+                      setClearing(true);
+                      try {
+                        await onClearAll();
+                        setConfirmClear(false);
+                        setFeedback({
+                          type: 'success',
+                          text: 'تم تفريغ جميع البيانات بنجاح. المنظومة الآن فارغة وجاهزة للعمل الفعلي.',
+                        });
+                      } finally {
+                        setClearing(false);
+                      }
+                    }}
+                    className="px-2.5 py-1.5 rounded-md bg-[#DC2626] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {clearing ? 'جارٍ التفريغ...' : 'تأكيد التفريغ'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    className="px-2.5 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                  >
+                    إلغاء
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {!cloudMode && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] text-slate-500">
+                  تحميل البيانات التجريبية النموذجية عند الحاجة فقط للمعاينة
+                </span>
+                {!confirmReset ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:text-[#231A0E] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    بيانات تجريبية
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onResetDemo();
+                        setConfirmReset(false);
+                        setFeedback({
+                          type: 'success',
+                          text: 'تمت إعادة تحميل البيانات النموذجية الأساسية بنجاح.',
+                        });
+                      }}
+                      className="px-2.5 py-1.5 rounded-md bg-[#D4AF37] text-[#231A0E] text-xs font-bold cursor-pointer"
+                    >
+                      تأكيد
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="px-2.5 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

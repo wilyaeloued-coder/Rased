@@ -22,7 +22,6 @@ import {
   CloudOff,
   AlertCircle,
   Loader2,
-  UploadCloud,
   Sun,
   Moon,
   FileSpreadsheet,
@@ -42,6 +41,7 @@ import {
   type RecordStatus,
 } from './types/rasd';
 import {
+  clearAllLocalRecords,
   loadRecords,
   mergeImportedRecords,
   resetRecordsToSeed,
@@ -50,9 +50,9 @@ import {
 import { getElapsedHours } from './utils/formatters';
 import { useAuth } from './contexts/AuthContext';
 import {
+  clearAllFieldRecordsInCloud,
   createFieldRecordInCloud,
   deleteFieldRecordInCloud,
-  seedInitialRecordsToFirestore,
   subscribeAuditLogs,
   subscribeFieldRecords,
   updateFieldRecordDetailsInCloud,
@@ -76,7 +76,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { useTheme } from './hooks/useTheme';
 
-const LOCAL_PHOTO_OVERRIDES_KEY = 'rasd_eloued_local_photos_v1';
+const LOCAL_PHOTO_OVERRIDES_KEY = 'rasd_eloued_local_photos_v2';
 const LOCAL_ADMIN_AUTH_KEY = 'rasd_local_admin_auth_v1';
 
 function parsePortalRoute(): { route: AppPortalRoute; code: string } {
@@ -175,7 +175,6 @@ export default function App() {
   const [cloudRecords, setCloudRecords] = useState<FieldRecord[] | null>(null);
   const [cloudAuditLogs, setCloudAuditLogs] = useState<AuditLogEntry[]>([]);
   const [cloudError, setCloudError] = useState<string | null>(null);
-  const [seedingCloud, setSeedingCloud] = useState(false);
 
   // Portal routing (/report, /track, /admin + #/ hash support) & local preview admin session
   const [routeState, setRouteState] = useState<{ route: AppPortalRoute; code: string }>(() =>
@@ -401,7 +400,7 @@ export default function App() {
     const lightingCompleted = lighting.filter((r) => r.status === 'completed').length;
     const lightingCoverage =
       lighting.length === 0
-        ? 92
+        ? 0
         : Math.min(99, Math.round(78 + (lightingCompleted / lighting.length) * 20));
     const openBlackspots = filteredRecords.filter(
       (r) => r.category === 'cleanliness' && r.status !== 'completed'
@@ -660,17 +659,36 @@ export default function App() {
     showToast('تم حذف السجل الميداني');
   };
 
-  const handleSeedCloudData = async () => {
-    if (!user || !cloudMode) return;
-    setSeedingCloud(true);
-    try {
-      const count = await seedInitialRecordsToFirestore(user.uid, actorName);
-      showToast(`تم استيراد ${count} سجلات نموذجية لولاية الوادي إلى قاعدة البيانات`);
-    } catch {
-      showToast('تعذر استيراد البيانات النموذجية. تأكد من صلاحية الحساب.', 'err');
-    } finally {
-      setSeedingCloud(false);
+  const handleClearAllData = async () => {
+    if (cloudMode && user) {
+      if (!isAdmin) {
+        showToast('تفريغ قاعدة البيانات السحابية متاح لمشرف الولاية فقط.', 'err');
+        return;
+      }
+      try {
+        const count = await clearAllFieldRecordsInCloud(cloudRecords || [], user.uid, actorName);
+        setPhotoOverrides({});
+        setSelectedRecordId(null);
+        showToast(`تم تفريغ ${count} سجلاً من قاعدة البيانات السحابية`);
+      } catch {
+        showToast('تعذر تفريغ قاعدة البيانات السحابية. تحقق من الصلاحيات.', 'err');
+      }
+      return;
     }
+
+    clearAllLocalRecords();
+    setLocalRecords([]);
+    setLocalAuditLogs([]);
+    setPhotoOverrides({});
+    setSelectedRecordId(null);
+    setFilters({
+      search: '',
+      municipality: 'الكل',
+      neighborhood: 'الكل',
+      axis: 'الكل',
+      status: 'الكل',
+    });
+    showToast('تم تفريغ جميع البيانات المحلية. الموقع جاهز للعمل من الصفر');
   };
 
   const handleImportRecords = (
@@ -1093,26 +1111,11 @@ export default function App() {
             </div>
           )}
 
-          {/* Empty Cloud DB Prompt (Explicit user action — never auto-seeds on mount) */}
+          {/* Clean Empty Cloud DB Notice */}
           {cloudIsEmpty && !presentationMode && (
-            <div className="bg-[#FDFBF5] border-b border-[#E6D5A8] px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-xs text-[#231A0E] leading-relaxed">
-                <strong className="font-display">قاعدة البيانات السحابية متصلة وفارغة حالياً.</strong>{' '}
-                يمكنك إضافة بلاغ جديد يدوياً أو استيراد 10 سجلات ميدانية نموذجية لولاية الوادي لبدء التشغيل الفوري.
-              </div>
-              <button
-                type="button"
-                disabled={seedingCloud}
-                onClick={() => void handleSeedCloudData()}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#231A0E] hover:bg-[#3A2B16] text-white text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60 shrink-0"
-              >
-                {seedingCloud ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
-                ) : (
-                  <UploadCloud className="w-3.5 h-3.5 text-[#D4AF37]" />
-                )}
-                استيراد 10 سجلات نموذجية
-              </button>
+            <div className="bg-[#FDFBF5] border-b border-[#E6D5A8] px-4 sm:px-6 py-2.5 text-xs text-[#231A0E]">
+              <strong className="font-display">قاعدة البيانات السحابية متصلة وفارغة وجاهزة للعمل.</strong>{' '}
+              يمكنك بدء استقبال بلاغات المواطنين أو إضافة أول رصد ميداني مباشرة.
             </div>
           )}
 
@@ -1319,8 +1322,11 @@ export default function App() {
         onClose={() => setIsDataModalOpen(false)}
         records={records}
         onImportRecords={(recs) => handleImportRecords(recs, 'replace')}
+        onClearAll={handleClearAllData}
         onResetDemo={handleResetDemo}
         onPrintReport={() => window.print()}
+        cloudMode={cloudMode}
+        isAdmin={isAdmin}
       />
 
       {/* Printable A4 Executive Report */}

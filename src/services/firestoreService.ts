@@ -380,6 +380,36 @@ export async function deleteFieldRecordInCloud(
   }
 }
 
+export async function clearAllFieldRecordsInCloud(
+  records: FieldRecord[],
+  actorUid: string,
+  actorName: string
+): Promise<number> {
+  if (records.length === 0) return 0;
+  try {
+    const batch = writeBatch(db);
+    for (const rec of records) {
+      batch.delete(doc(db, RECORDS_COL, sanitizeId(rec.id)));
+    }
+    const logId = `log_clear_${Date.now()}`;
+    batch.set(
+      doc(db, AUDIT_COL, logId),
+      buildAuditPayload(
+        actorUid,
+        actorName,
+        'delete',
+        'all_records',
+        'CLEAR-ALL',
+        `تفريغ قاعدة البيانات السحابية (${records.length} سجلاً) لبدء العمل الفعلي`
+      )
+    );
+    await batch.commit();
+    return records.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, RECORDS_COL);
+  }
+}
+
 /**
  * Explicit user-triggered seed of <= 10 representative El Oued records
  * (never auto-invoked on empty snapshot).

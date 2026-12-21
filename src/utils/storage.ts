@@ -1,22 +1,27 @@
 import type { FieldRecord } from '../types/rasd';
 import { SEED_RECORDS } from '../data/seedData';
 
-const STORAGE_KEY = 'rasd_eloued_records_v1';
+const LEGACY_STORAGE_KEY = 'rasd_eloued_records_v1';
+const STORAGE_KEY = 'rasd_eloued_records_v2';
 
 export function loadRecords(): FieldRecord[] {
   try {
+    // Clear legacy demo cache once so the platform opens completely empty for real work
+    if (localStorage.getItem(LEGACY_STORAGE_KEY) !== null) {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_RECORDS));
-      return SEED_RECORDS;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+      return [];
     }
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
+    if (Array.isArray(parsed)) {
       return parsed as FieldRecord[];
     }
-    return SEED_RECORDS;
+    return [];
   } catch {
-    return SEED_RECORDS;
+    return [];
   }
 }
 
@@ -25,6 +30,17 @@ export function saveRecords(records: FieldRecord[]): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
   } catch (err) {
     console.warn('تعذر حفظ البيانات في التخزين المحلي:', err);
+  }
+}
+
+export function clearAllLocalRecords(): void {
+  try {
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+    localStorage.removeItem('rasd_eloued_local_photos_v1');
+    localStorage.removeItem('rasd_eloued_local_photos_v2');
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+  } catch {
+    // ignore storage quota failure
   }
 }
 
