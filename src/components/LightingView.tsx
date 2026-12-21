@@ -37,7 +37,7 @@ export function LightingView({
       {/* Header Toolbar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#0F172A]">
+          <h2 className="font-display text-lg font-bold text-[#2A1F10]">
             الإنارة العمومية
           </h2>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
@@ -51,7 +51,7 @@ export function LightingView({
         <button
           type="button"
           onClick={onOpenAddModal}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2A1F10] hover:bg-[#3A2B16] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           تسجيل عطب إنارة
@@ -69,8 +69,8 @@ export function LightingView({
                 onClick={() => setAxisFilter(axis)}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   axisFilter === axis
-                    ? 'bg-white text-[#0F172A] shadow-sm'
-                    : 'text-slate-600 hover:text-[#0F172A]'
+                    ? 'bg-white text-[#2A1F10] shadow-sm'
+                    : 'text-slate-600 hover:text-[#2A1F10]'
                 }`}
               >
                 {axis}
@@ -87,7 +87,7 @@ export function LightingView({
               onClick={() => setFaultFilter(fault)}
               className={`px-2.5 py-1 rounded-md border text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 faultFilter === fault
-                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                  ? 'bg-[#2A1F10] text-white border-[#2A1F10]'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
               }`}
             >
@@ -109,7 +109,7 @@ export function LightingView({
             >
               <div>
                 <div className="text-xs font-semibold text-slate-600">{fault}</div>
-                <div className="font-display text-xl font-extrabold text-[#0F172A] tabular-nums mt-0.5">
+                <div className="font-display text-xl font-extrabold text-[#2A1F10] tabular-nums mt-0.5">
                   {subset.length}
                 </div>
               </div>
@@ -161,7 +161,7 @@ export function LightingView({
                         <button
                           type="button"
                           onClick={() => onSelectRecord(rec)}
-                          className="font-mono text-xs font-bold text-[#0F172A] hover:text-[#A68232] tabular-nums cursor-pointer"
+                          className="font-mono text-xs font-bold text-[#2A1F10] hover:text-[#9A7418] tabular-nums cursor-pointer"
                         >
                           {rec.code}
                         </button>
@@ -172,7 +172,7 @@ export function LightingView({
                           onClick={() => onSelectRecord(rec)}
                           className="text-right group cursor-pointer"
                         >
-                          <div className="font-semibold text-xs text-slate-900 group-hover:text-[#A68232] flex items-center gap-1.5">
+                          <div className="font-semibold text-xs text-slate-900 group-hover:text-[#9A7418] flex items-center gap-1.5">
                             <Lightbulb className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
                             <span>{rec.title}</span>
                           </div>

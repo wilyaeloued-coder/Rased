@@ -11,20 +11,20 @@ export function PWAInstallButton() {
       <button
         type="button"
         onClick={() => void promptInstall()}
-        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#C8A24A]/15 hover:bg-[#C8A24A]/25 border border-[#C8A24A]/40 text-[#F7E7B8] text-xs font-bold transition-colors cursor-pointer"
+        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/40 text-[#FCEAB0] text-xs font-bold transition-colors cursor-pointer"
       >
-        <Download className="w-4 h-4 text-[#C8A24A] shrink-0" />
+        <Download className="w-4 h-4 text-[#D4AF37] shrink-0" />
         <span>تثبيت المنصة كتطبيق</span>
       </button>
 
       {showIOSGuide && (
         <div
-          className="fixed inset-0 z-[1300] bg-slate-950/60 flex items-center justify-center p-4 no-print"
+          className="fixed inset-0 z-[1300] bg-[#110D07]/70 flex items-center justify-center p-4 no-print"
           role="dialog"
           aria-modal="true"
           aria-label="دليل تثبيت التطبيق على iOS"
         >
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-[#E5DEC9] text-[#0B1528] space-y-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-[#E6D5A8] text-[#231A0E] space-y-4">
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-display text-base font-extrabold">
                 تثبيت رصد الوادي على iPhone / iPad
@@ -50,7 +50,7 @@ export function PWAInstallButton() {
             <button
               type="button"
               onClick={() => setShowIOSGuide(false)}
-              className="w-full py-2 rounded-lg bg-[#0B1528] text-white text-xs font-bold cursor-pointer"
+              className="w-full py-2 rounded-lg bg-[#231A0E] text-white text-xs font-bold cursor-pointer"
             >
               فهمت
             </button>

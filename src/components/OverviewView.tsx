@@ -188,8 +188,8 @@ export function OverviewView({
           ? 'عبر جميع البلديات المدرجة'
           : `ضمن بلدية ${selectedMunicipality}`,
       icon: ClipboardList,
-      accent: 'text-[#0F172A]',
-      iconBg: 'bg-slate-100 text-[#0F172A]',
+      accent: 'text-[#2A1F10]',
+      iconBg: 'bg-slate-100 text-[#2A1F10]',
     },
     {
       label: 'نسبة تغطية الإنارة العمومية',
@@ -323,7 +323,7 @@ export function OverviewView({
         <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div>
-              <h2 className="font-display text-base font-bold text-[#0F172A]">
+              <h2 className="font-display text-base font-bold text-[#2A1F10]">
                 الخريطة التفاعلية للوضعية الميدانية
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -347,8 +347,8 @@ export function OverviewView({
                     onClick={() => setMapFilter(tab.key)}
                     className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                       mapFilter === tab.key
-                        ? 'bg-white text-[#0F172A] shadow-sm'
-                        : 'text-slate-600 hover:text-[#0F172A]'
+                        ? 'bg-white text-[#2A1F10] shadow-sm'
+                        : 'text-slate-600 hover:text-[#2A1F10]'
                     }`}
                   >
                     {tab.label}
@@ -390,7 +390,7 @@ export function OverviewView({
         <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
           <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
             <div>
-              <h2 className="font-display text-base font-bold text-[#0F172A]">
+              <h2 className="font-display text-base font-bold text-[#2A1F10]">
                 أولويات القرار الفوري
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -417,7 +417,7 @@ export function OverviewView({
                   >
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <span className="font-display font-extrabold text-[#0F172A] tabular-nums">
+                        <span className="font-display font-extrabold text-[#2A1F10] tabular-nums">
                           0{index + 1}.
                         </span>
                         <CategoryIconLabel category={item.category} />
@@ -425,7 +425,7 @@ export function OverviewView({
                       <SlaText hours={elapsed} status={item.status} showMeter />
                     </div>
 
-                    <div className="font-semibold text-sm text-[#0F172A] group-hover:text-[#A68232] transition-colors leading-snug mb-2">
+                    <div className="font-semibold text-sm text-[#2A1F10] group-hover:text-[#9A7418] transition-colors leading-snug mb-2">
                       {item.title}
                     </div>
 
@@ -439,7 +439,7 @@ export function OverviewView({
                       </span>
                       <div className="flex items-center gap-2 shrink-0">
                         <StatusText status={item.status} />
-                        <ArrowUpLeft className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0F172A]" />
+                        <ArrowUpLeft className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#2A1F10]" />
                       </div>
                     </div>
                   </button>
@@ -456,7 +456,7 @@ export function OverviewView({
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <h2 className="font-display text-base font-bold text-[#0F172A]">
+              <h2 className="font-display text-base font-bold text-[#2A1F10]">
                 توزيع الحالات حسب القطاع / الحي
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -490,16 +490,16 @@ export function OverviewView({
                   data={neighborhoodChartData}
                   margin={{ top: 8, right: 12, left: -16, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#223352' : '#E2E8F0'} vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#3E2F1A' : '#E6D5A8'} vertical={false} />
                   <XAxis
                     dataKey="name"
-                    tick={{ fill: isDark ? '#CBD5E1' : '#475569', fontSize: 11, fontFamily: 'Tajawal' }}
-                    axisLine={{ stroke: isDark ? '#2D4268' : '#CBD5E1' }}
+                    tick={{ fill: isDark ? '#D8C9A6' : '#523E22', fontSize: 11, fontFamily: 'Tajawal' }}
+                    axisLine={{ stroke: isDark ? '#523E22' : '#D9C38C' }}
                     tickLine={false}
                   />
                   <YAxis
                     allowDecimals={false}
-                    tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11 }}
+                    tick={{ fill: isDark ? '#B4A07A' : '#7A633C', fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -510,16 +510,16 @@ export function OverviewView({
                       fontFamily: 'Tajawal',
                       fontSize: '12px',
                       borderRadius: '10px',
-                      backgroundColor: isDark ? '#0F1A2E' : '#FFFFFF',
-                      color: isDark ? '#F8FAFC' : '#0F172A',
-                      border: `1px solid ${isDark ? '#2D4268' : '#E2E8F0'}`,
+                      backgroundColor: isDark ? '#1D160C' : '#FFFDF7',
+                      color: isDark ? '#FBF7EE' : '#2A1F10',
+                      border: `1px solid ${isDark ? '#523E22' : '#E6D5A8'}`,
                       boxShadow: isDark
-                        ? '0 8px 20px rgba(0,0,0,0.4)'
-                        : '0 8px 20px rgba(15,23,42,0.08)',
+                        ? '0 8px 20px rgba(0,0,0,0.45)'
+                        : '0 8px 20px rgba(35,26,14,0.1)',
                     }}
-                    labelStyle={{ color: isDark ? '#F8FAFC' : '#0F172A', fontWeight: 700 }}
-                    itemStyle={{ color: isDark ? '#E2E8F0' : '#334155' }}
-                    cursor={{ fill: isDark ? 'rgba(200,162,74,0.08)' : 'rgba(15,23,42,0.04)' }}
+                    labelStyle={{ color: isDark ? '#F0D06B' : '#231A0E', fontWeight: 700 }}
+                    itemStyle={{ color: isDark ? '#EFE5CE' : '#523E22' }}
+                    cursor={{ fill: isDark ? 'rgba(212,175,55,0.10)' : 'rgba(212,175,55,0.08)' }}
                     formatter={(value, name) => {
                       const label =
                         name === 'cleanliness'
@@ -542,7 +542,7 @@ export function OverviewView({
         {/* Chart 2: Weekly completion progress per pillar */}
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between">
           <div>
-            <h2 className="font-display text-base font-bold text-[#0F172A]">
+            <h2 className="font-display text-base font-bold text-[#2A1F10]">
               نسبة الإنجاز الأسبوعي لكل محور
             </h2>
             <p className="text-xs text-slate-500 mt-0.5 mb-5">
@@ -582,7 +582,7 @@ export function OverviewView({
 
           <div className="mt-6 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
             <span>الهدف الأسبوعي المعتمد للبلدية</span>
-            <span className="font-bold text-[#0F172A] tabular-nums">80% فأكثر</span>
+            <span className="font-bold text-[#2A1F10] tabular-nums">80% فأكثر</span>
           </div>
         </div>
       </section>

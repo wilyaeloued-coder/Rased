@@ -42,7 +42,7 @@ export function FullMapView({
     <div className="space-y-4">
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#0F172A]">
+          <h2 className="font-display text-lg font-bold text-[#2A1F10]">
             الخريطة الميدانية الشاملة
           </h2>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
@@ -53,7 +53,7 @@ export function FullMapView({
         <button
           type="button"
           onClick={onOpenAddModal}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2A1F10] hover:bg-[#3A2B16] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           إضافة موقع على الخريطة
@@ -82,7 +82,7 @@ export function FullMapView({
         {/* Synchronized Side List */}
         <div className="xl:col-span-3 bg-white border border-slate-200 rounded-xl flex flex-col overflow-hidden max-h-[64vh] min-h-[480px]">
           <div className="px-4 py-3 border-b border-slate-200 bg-[#F8FAFC] flex items-center justify-between">
-            <span className="font-display text-sm font-bold text-[#0F172A]">
+            <span className="font-display text-sm font-bold text-[#2A1F10]">
               النقاط الظاهرة
             </span>
             <span className="text-xs font-bold text-slate-500 tabular-nums">

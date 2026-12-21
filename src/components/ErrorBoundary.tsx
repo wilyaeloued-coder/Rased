@@ -49,9 +49,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <div
           dir="rtl"
-          className="min-h-screen bg-[#F4F2EC] flex items-center justify-center p-6 text-slate-900"
+          className="min-h-screen bg-[#FBF7EE] flex items-center justify-center p-6 text-slate-900"
         >
-          <div className="max-w-md w-full bg-white rounded-2xl border border-[#E5DEC9] shadow-xl p-8 text-center space-y-5">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-[#E6D5A8] shadow-xl p-8 text-center space-y-5">
             <div className="flex justify-center">
               <ElOuedEmblem className="w-16 h-16" />
             </div>
@@ -59,7 +59,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <AlertTriangle className="w-6 h-6" />
             </div>
             <div className="space-y-2">
-              <h1 className="font-display text-xl font-extrabold text-[#0B1528]">
+              <h1 className="font-display text-xl font-extrabold text-[#231A0E]">
                 رصد الوادي — تنبيه تقني
               </h1>
               <p className="text-sm text-slate-600 leading-relaxed">{this.state.message}</p>
@@ -67,9 +67,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={this.handleReload}
-              className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-5 rounded-xl bg-[#0B1528] hover:bg-slate-800 text-white text-sm font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-5 rounded-xl bg-[#231A0E] hover:bg-[#3A2B16] text-white text-sm font-bold transition-colors cursor-pointer"
             >
-              <RefreshCw className="w-4 h-4 text-[#C8A24A]" />
+              <RefreshCw className="w-4 h-4 text-[#D4AF37]" />
               إعادة تحميل المنصة
             </button>
           </div>

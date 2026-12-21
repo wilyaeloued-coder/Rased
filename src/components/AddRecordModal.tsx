@@ -158,16 +158,16 @@ export function AddRecordModal({
       aria-label="إضافة بلاغ أو رصد ميداني"
     >
       <div
-        className="absolute inset-0 bg-slate-950/50 backdrop-blur-[1px]"
+        className="absolute inset-0 bg-[#110D07]/60 backdrop-blur-[1px]"
         onClick={onClose}
       />
 
       <div className="relative w-full max-w-2xl max-h-[90vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-[#0B1528] text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-[#231A0E] text-white px-6 py-4 flex items-center justify-between shrink-0">
           <div>
             <h2 className="font-display text-lg font-bold">إضافة بلاغ / رصد ميداني جديد</h2>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs text-amber-100/80 mt-0.5">
               {cloudMode
                 ? 'يُحفظ السجل فورياً في قاعدة البيانات السحابية ويُوثَّق في سجل التدقيق الرسمي'
                 : 'يُحفظ السجل محلياً ويظهر فوراً على لوحة القيادة والخريطة الميدانية'}
@@ -176,7 +176,7 @@ export function AddRecordModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-2 rounded-lg text-amber-100/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="إغلاق"
           >
             <X className="w-5 h-5" />
@@ -210,7 +210,7 @@ export function AddRecordModal({
                   onClick={() => setCategory(cat.key)}
                   className={`py-2 px-3 rounded-lg border text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                     category === cat.key
-                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                      ? 'bg-[#2A1F10] text-white border-[#2A1F10]'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
@@ -230,7 +230,7 @@ export function AddRecordModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="مثال: تراكم مخلفات بناء قرب محور الدوران الغربي"
-              className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/50 focus:border-[#C8A24A]"
+              className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50 focus:border-[#D4AF37]"
               required
             />
           </div>
@@ -244,7 +244,7 @@ export function AddRecordModal({
               <select
                 value={municipality}
                 onChange={(e) => handleMunicipalityChange(e.target.value as MunicipalityName)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/50"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50"
               >
                 {MUNICIPALITIES.map((m) => (
                   <option key={m} value={m}>
@@ -262,7 +262,7 @@ export function AddRecordModal({
                 type="text"
                 value={neighborhood}
                 onChange={(e) => setNeighborhood(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/50"
+                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50"
                 required
               />
               <datalist id="eloued-neighborhoods-list">
@@ -282,7 +282,7 @@ export function AddRecordModal({
               value={street}
               onChange={(e) => setStreet(e.target.value)}
               placeholder="مثال: مقابل المدرسة الابتدائية أو المسجد"
-              className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/50"
+              className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50"
             />
           </div>
 
@@ -492,7 +492,7 @@ export function AddRecordModal({
               <button
                 type="button"
                 onClick={() => setShowMapPicker((p) => !p)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#A68232] hover:text-[#0F172A] cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#9A7418] hover:text-[#2A1F10] cursor-pointer"
               >
                 <MapPin className="w-3.5 h-3.5" />
                 {showMapPicker ? 'إخفاء الخريطة' : 'التحديد بالنقر على الخريطة'}
@@ -548,16 +548,16 @@ export function AddRecordModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="اكتب أي تفاصيل ميدانية أو توصيات لفرقة التدخل..."
-              className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/50"
+              className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50"
             />
           </div>
 
           <div className="flex items-center justify-between gap-3 pt-1">
             <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer">
               {compressing ? (
-                <Loader2 className="w-4 h-4 text-[#C8A24A] animate-spin" />
+                <Loader2 className="w-4 h-4 text-[#D4AF37] animate-spin" />
               ) : (
-                <Upload className="w-4 h-4 text-[#C8A24A]" />
+                <Upload className="w-4 h-4 text-[#D4AF37]" />
               )}
               {compressing
                 ? 'جارٍ ضغط الصورة...'
@@ -592,7 +592,7 @@ export function AddRecordModal({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-[#2A1F10] hover:bg-[#3A2B16] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               حفظ الرصد الميداني
             </button>

@@ -9,11 +9,16 @@
     <meta property="og:description" content="منصة قيادة تنفيذية تفاعلية لمتابعة وضعية النظافة العمومية والإنارة والتشجير بولاية الوادي مع خريطة ميدانية وتقارير قابلة للطباعة." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0B1528" />
+    <meta name="theme-color" content="#231A0E" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <script>
       (function () {
         try {
+          var params = new URLSearchParams(window.location.search);
+          var pendingPath = params.get('p');
+          if (pendingPath && pendingPath.startsWith('/') && !pendingPath.startsWith('//')) {
+            window.history.replaceState(null, '', pendingPath);
+          }
           var saved = localStorage.getItem('rasd_eloued_theme_v1');
           var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (dark) document.documentElement.classList.add('dark');
@@ -30,7 +35,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-[#F4F2EC] text-[#0B1528] antialiased selection:bg-[#C8A24A]/25 selection:text-[#0B1528]">
+  <body class="bg-[#FBF7EE] text-[#231A0E] antialiased selection:bg-[#D4AF37]/30 selection:text-[#231A0E]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

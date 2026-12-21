@@ -14,12 +14,12 @@ export function ElOuedEmblem({
   const isLight = variant === 'light';
   const isPrint = variant === 'print';
 
-  const bgFill = isPrint ? '#0B1528' : isLight ? '#F5F3EE' : '#0B1528';
-  const borderColor = '#C8A24A';
-  const domePrimary = isLight ? '#0B1528' : '#FFFFFF';
-  const domeSecondary = isLight ? '#1E293B' : '#E5DEC9';
+  const bgFill = isPrint ? '#231A0E' : isLight ? '#F8F1DF' : '#231A0E';
+  const borderColor = '#D4AF37';
+  const domePrimary = isLight ? '#231A0E' : '#FFFFFF';
+  const domeSecondary = isLight ? '#1E293B' : '#E6D5A8';
   const palmColor = '#16A34A';
-  const duneColor = '#C8A24A';
+  const duneColor = '#D4AF37';
 
   return (
     <svg

@@ -42,13 +42,13 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
   return (
     <div className="space-y-5">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl border border-[#E5DEC9] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white rounded-2xl border border-[#E6D5A8] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#0B1528] text-[#C8A24A] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-[#231A0E] text-[#D4AF37] flex items-center justify-center shrink-0">
             <ClipboardList className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="font-display text-lg font-extrabold text-[#0B1528]">
+            <h2 className="font-display text-lg font-extrabold text-[#231A0E]">
               سجل التدقيق والمتابعة الرسمي
             </h2>
             <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
@@ -69,8 +69,8 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
             {cloudMode ? 'متصل بقاعدة البيانات السحابية' : 'سجل الجلسة المحلية (معاينة)'}
           </span>
           {cloudMode && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C8A24A]/40 bg-[#C8A24A]/10 text-[#0B1528] font-bold">
-              {isAdmin ? <ShieldCheck className="w-3.5 h-3.5 text-[#A68232]" /> : <UserCheck className="w-3.5 h-3.5 text-[#A68232]" />}
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#231A0E] font-bold">
+              {isAdmin ? <ShieldCheck className="w-3.5 h-3.5 text-[#9A7418]" /> : <UserCheck className="w-3.5 h-3.5 text-[#9A7418]" />}
               {isAdmin ? 'صلاحية: مشرف الولاية' : 'صلاحية: عون ميداني'}
             </span>
           )}
@@ -78,9 +78,9 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
       </div>
 
       {/* Audit Entries */}
-      <div className="bg-white rounded-2xl border border-[#E5DEC9] shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#E6D5A8] shadow-xs overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-[#FAF9F6]">
-          <span className="text-xs font-bold text-[#0B1528]">
+          <span className="text-xs font-bold text-[#231A0E]">
             العمليات الموثقة ({logs.length})
           </span>
           <span className="text-[11px] text-slate-500">
@@ -90,7 +90,7 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
 
         {logs.length === 0 ? (
           <div className="py-16 px-6 text-center space-y-2">
-            <ClipboardList className="w-10 h-10 text-slate-300 mx-auto" />
+            <ClipboardList className="w-10 h-10 text-[#C8B280] mx-auto" />
             <div className="text-sm font-bold text-slate-700">لا توجد عمليات مسجلة بعد</div>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
               ستظهر هنا تلقائياً كل عملية إضافة بلاغ أو تحديث حالة تدخل أو حذف فور تنفيذها.
@@ -119,10 +119,10 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
                         >
                           {AUDIT_ACTION_LABELS[entry.action] || entry.action}
                         </span>
-                        <span className="text-xs font-bold text-[#0B1528] tabular-nums">
+                        <span className="text-xs font-bold text-[#231A0E] tabular-nums">
                           {entry.recordCode}
                         </span>
-                        <span className="text-slate-300" aria-hidden="true">·</span>
+                        <span className="text-[#C8B280]" aria-hidden="true">·</span>
                         <span className="text-xs text-slate-600 font-medium">
                           {entry.actorName}
                         </span>

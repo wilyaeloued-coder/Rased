@@ -24,8 +24,8 @@ export default defineConfig(() => {
           description: 'منصة قيادة تنفيذية لمتابعة وضعية النظافة والإنارة العمومية والتشجير بولاية الوادي.',
           lang: 'ar',
           dir: 'rtl',
-          theme_color: '#0B1528',
-          background_color: '#F4F2EC',
+          theme_color: '#231A0E',
+          background_color: '#FBF7EE',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',
@@ -53,6 +53,7 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          navigateFallback: '/index.html',
           globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,webp,woff2}'],
           runtimeCaching: [
             {

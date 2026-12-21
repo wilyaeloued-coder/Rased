@@ -79,16 +79,32 @@ import { useTheme } from './hooks/useTheme';
 const LOCAL_PHOTO_OVERRIDES_KEY = 'rasd_eloued_local_photos_v1';
 const LOCAL_ADMIN_AUTH_KEY = 'rasd_local_admin_auth_v1';
 
-function parseHashRoute(): { route: AppPortalRoute; code: string } {
+function parsePortalRoute(): { route: AppPortalRoute; code: string } {
   if (typeof window === 'undefined') return { route: 'report', code: '' };
-  const rawHash = window.location.hash.replace(/^#/, '');
-  const [pathPart, queryPart = ''] = rawHash.split('?');
-  const normalized = pathPart.replace(/^\/+|\/+$/g, '').toLowerCase();
-  const params = new URLSearchParams(queryPart);
-  const code = params.get('code')?.trim().toUpperCase() || '';
 
-  if (normalized === 'admin') return { route: 'admin', code: '' };
-  if (normalized === 'track') return { route: 'track', code };
+  // Check hash first (#/admin, #/track?code=...) for backwards compatibility
+  const rawHash = window.location.hash.replace(/^#/, '');
+  if (rawHash) {
+    const [hashPath, hashQuery = ''] = rawHash.split('?');
+    const normHash = hashPath.replace(/^\/+|\/+$/g, '').toLowerCase();
+    const hashParams = new URLSearchParams(hashQuery);
+    const hashCode = hashParams.get('code')?.trim().toUpperCase() || '';
+    if (normHash === 'admin') return { route: 'admin', code: '' };
+    if (normHash === 'track') return { route: 'track', code: hashCode };
+    if (normHash === 'report') return { route: 'report', code: '' };
+  }
+
+  // Direct pathname routing (/admin, /track, /report)
+  const normPath = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+  const searchParams = new URLSearchParams(window.location.search);
+  const pathCode = searchParams.get('code')?.trim().toUpperCase() || '';
+
+  if (normPath === 'admin' || normPath.startsWith('admin/')) {
+    return { route: 'admin', code: '' };
+  }
+  if (normPath === 'track' || normPath.startsWith('track/')) {
+    return { route: 'track', code: pathCode };
+  }
   return { route: 'report', code: '' };
 }
 
@@ -161,9 +177,9 @@ export default function App() {
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [seedingCloud, setSeedingCloud] = useState(false);
 
-  // Portal routing (#/report, #/track, #/admin) & local preview admin session
+  // Portal routing (/report, /track, /admin + #/ hash support) & local preview admin session
   const [routeState, setRouteState] = useState<{ route: AppPortalRoute; code: string }>(() =>
-    parseHashRoute()
+    parsePortalRoute()
   );
   const [localAdminAuth, setLocalAdminAuth] = useState<boolean>(() => loadLocalAdminAuth());
 
@@ -172,22 +188,34 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navigatePortal = (nextRoute: AppPortalRoute, code?: string) => {
-    const targetHash =
-      nextRoute === 'track' && code
-        ? `#/track?code=${encodeURIComponent(code)}`
-        : `#/${nextRoute}`;
-    if (window.location.hash !== targetHash) {
-      window.location.hash = targetHash;
+    const cleanCode = code?.trim().toUpperCase() || '';
+    const targetUrl =
+      nextRoute === 'admin'
+        ? '/admin'
+        : nextRoute === 'track'
+          ? cleanCode
+            ? `/track?code=${encodeURIComponent(cleanCode)}`
+            : '/track'
+          : '/';
+    if (
+      window.location.pathname + window.location.search !== targetUrl ||
+      window.location.hash
+    ) {
+      window.history.pushState(null, '', targetUrl);
     }
-    setRouteState({ route: nextRoute, code: code?.trim().toUpperCase() || '' });
+    setRouteState({ route: nextRoute, code: cleanCode });
   };
 
   useEffect(() => {
-    const onHashChange = () => {
-      setRouteState(parseHashRoute());
+    const syncRoute = () => {
+      setRouteState(parsePortalRoute());
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
   }, []);
 
   const handleLocalAdminLogin = () => {
@@ -696,22 +724,22 @@ export default function App() {
 
   // Sidebar Content
   const renderSidebarContent = () => (
-    <div className="flex flex-col h-full bg-[#0B1528] text-white">
+    <div className="flex flex-col h-full bg-[#231A0E] text-white">
       {/* Official El Oued Heritage Brand Block */}
-      <div className="px-5 py-5 border-b border-[#C8A24A]/20">
+      <div className="px-5 py-5 border-b border-[#D4AF37]/20">
         <div className="flex items-center gap-3">
           <ElOuedEmblem className="w-11 h-11 shrink-0" variant="dark" />
           <div className="min-w-0">
             <div className="font-display text-lg font-extrabold tracking-tight text-white leading-none">
               رصد الوادي
             </div>
-            <div className="text-[11px] text-[#C8A24A] font-semibold mt-1 truncate">
+            <div className="text-[11px] text-[#D4AF37] font-semibold mt-1 truncate">
               مدينة الألف قبة وقبة
             </div>
           </div>
         </div>
         <div className="eloued-gold-rule my-3" />
-        <div className="text-[11px] text-slate-300 leading-relaxed">
+        <div className="text-[11px] text-amber-100/80 leading-relaxed">
           المنظومة الولائية الرسمية لمتابعة النظافة والإنارة والتشجير
         </div>
       </div>
@@ -731,8 +759,8 @@ export default function App() {
               }}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? 'bg-[#C8A24A] text-[#0B1528]'
-                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                  ? 'bg-[#D4AF37] text-[#231A0E]'
+                  : 'text-amber-100/80 hover:bg-white/10 hover:text-white'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -750,9 +778,9 @@ export default function App() {
             setMobileMenuOpen(false);
             navigatePortal('report');
           }}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#C8A24A]/15 hover:bg-[#C8A24A]/25 border border-[#C8A24A]/40 text-[#F7E7B8] text-xs font-bold transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/40 text-[#FCEAB0] text-xs font-bold transition-colors cursor-pointer"
         >
-          <Megaphone className="w-4 h-4 text-[#C8A24A] shrink-0" />
+          <Megaphone className="w-4 h-4 text-[#D4AF37] shrink-0" />
           <span>بوابة التبليغ والتتبع (المواطن)</span>
         </button>
 
@@ -764,9 +792,9 @@ export default function App() {
             setIsDataModalOpen(true);
             setMobileMenuOpen(false);
           }}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-amber-50/90 text-xs font-semibold transition-colors cursor-pointer"
         >
-          <Database className="w-4 h-4 text-[#C8A24A] shrink-0" />
+          <Database className="w-4 h-4 text-[#D4AF37] shrink-0" />
           <span>البيانات والتقارير (JSON / CSV)</span>
         </button>
 
@@ -775,9 +803,9 @@ export default function App() {
           onClick={() => {
             window.print();
           }}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-amber-50/90 text-xs font-semibold transition-colors cursor-pointer"
         >
-          <Printer className="w-4 h-4 text-slate-300 shrink-0" />
+          <Printer className="w-4 h-4 text-amber-100/80 shrink-0" />
           <span>طباعة التقرير التنفيذي</span>
         </button>
 
@@ -792,7 +820,7 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <CloudOff className="w-3.5 h-3.5 text-[#C8A24A]" />
+                  <CloudOff className="w-3.5 h-3.5 text-[#D4AF37]" />
                   وضع المعاينة المحلي
                 </>
               )}
@@ -828,13 +856,13 @@ export default function App() {
             className={`fixed bottom-20 md:bottom-5 left-5 z-[1200] no-print flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl border text-xs font-semibold ${
               toastMsg.kind === 'err'
                 ? 'bg-[#7F1D1D] text-white border-red-400/50'
-                : 'bg-[#0B1528] text-white border-[#C8A24A]/50'
+                : 'bg-[#231A0E] text-white border-[#D4AF37]/50'
             }`}
           >
             {toastMsg.kind === 'err' ? (
               <AlertCircle className="w-4 h-4 text-red-300 shrink-0" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-[#C8A24A] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0" />
             )}
             <span>{toastMsg.text}</span>
           </div>
@@ -861,7 +889,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F2EC] text-[#0B1528]">
+    <div className="min-h-screen bg-[#FBF7EE] text-[#231A0E]">
       {/* Main Interactive Shell (hidden when printing) */}
       <div className="no-print flex min-h-screen">
         {/* Desktop Sidebar */}
@@ -875,14 +903,14 @@ export default function App() {
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-[1050] lg:hidden flex">
             <div
-              className="absolute inset-0 bg-slate-950/60"
+              className="absolute inset-0 bg-[#110D07]/70"
               onClick={() => setMobileMenuOpen(false)}
             />
             <aside className="relative w-[276px] max-w-[85vw] h-full shadow-2xl z-10">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="absolute top-3 left-3 p-1.5 rounded-lg text-slate-300 hover:bg-white/10 z-20 cursor-pointer"
+                className="absolute top-3 left-3 p-1.5 rounded-lg text-amber-100/80 hover:bg-white/10 z-20 cursor-pointer"
                 aria-label="إغلاق القائمة"
               >
                 <X className="w-5 h-5" />
@@ -895,13 +923,13 @@ export default function App() {
         {/* Main Workspace Column */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Executive Top Bar */}
-          <header className="sticky top-0 z-30 bg-[#0B1528] text-white border-b border-[#C8A24A]/30 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <header className="sticky top-0 z-30 bg-[#231A0E] text-white border-b border-[#D4AF37]/30 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {!presentationMode && (
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
-                  className="lg:hidden p-2 rounded-lg text-slate-200 hover:bg-white/10 shrink-0 cursor-pointer"
+                  className="lg:hidden p-2 rounded-lg text-amber-50/90 hover:bg-white/10 shrink-0 cursor-pointer"
                   aria-label="فتح القائمة الجانبية"
                 >
                   <Menu className="w-5 h-5" />
@@ -928,8 +956,8 @@ export default function App() {
                       onClick={() => setActiveSection(item.id)}
                       className={`px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap cursor-pointer ${
                         activeSection === item.id
-                          ? 'bg-[#C8A24A] text-[#0B1528]'
-                          : 'text-slate-200 hover:text-white'
+                          ? 'bg-[#D4AF37] text-[#231A0E]'
+                          : 'text-amber-50/90 hover:text-white'
                       }`}
                     >
                       {item.shortLabel}
@@ -951,7 +979,7 @@ export default function App() {
                         : 'تسجيل الخروج من وضع الإدارة المحلي'
                     }
                   >
-                    <LogOut className="w-3.5 h-3.5 text-[#C8A24A] shrink-0" />
+                    <LogOut className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
                     <span className="hidden md:inline max-w-[110px] truncate">
                       {user ? actorName : 'خروج'}
                     </span>
@@ -961,12 +989,12 @@ export default function App() {
                     type="button"
                     disabled={authBusy}
                     onClick={() => void signInWithGoogle()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C8A24A]/60 bg-[#C8A24A]/15 hover:bg-[#C8A24A]/25 text-[#F7E7B8] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4AF37]/60 bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 text-[#FCEAB0] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60"
                   >
                     {authBusy ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                     ) : (
-                      <LogIn className="w-3.5 h-3.5 text-[#C8A24A] shrink-0" />
+                      <LogIn className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
                     )}
                     <span className="hidden sm:inline">دخول سحابي</span>
                   </button>
@@ -983,12 +1011,12 @@ export default function App() {
               >
                 {isDark ? (
                   <>
-                    <Sun className="w-4 h-4 text-[#DFBC68] shrink-0" />
+                    <Sun className="w-4 h-4 text-[#F0D06B] shrink-0" />
                     <span className="hidden md:inline">نهاري</span>
                   </>
                 ) : (
                   <>
-                    <Moon className="w-4 h-4 text-[#C8A24A] shrink-0" />
+                    <Moon className="w-4 h-4 text-[#D4AF37] shrink-0" />
                     <span className="hidden md:inline">ليلي</span>
                   </>
                 )}
@@ -999,7 +1027,7 @@ export default function App() {
                 onClick={() => setPresentationMode((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                   presentationMode
-                    ? 'bg-[#C8A24A] text-[#0B1528] hover:bg-[#b8923f]'
+                    ? 'bg-[#D4AF37] text-[#231A0E] hover:bg-[#B89628]'
                     : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
                 title="تفعيل أو إنهاء وضع العرض التنفيذي للشاشات الكبرى"
@@ -1029,7 +1057,7 @@ export default function App() {
                           : 'cleanliness'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C8A24A] hover:bg-[#b8923f] text-[#0B1528] text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D4AF37] hover:bg-[#B89628] text-[#231A0E] text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
                   <span className="hidden sm:inline">إضافة بلاغ</span>
@@ -1067,8 +1095,8 @@ export default function App() {
 
           {/* Empty Cloud DB Prompt (Explicit user action — never auto-seeds on mount) */}
           {cloudIsEmpty && !presentationMode && (
-            <div className="bg-[#FAF9F5] border-b border-[#E5DEC9] px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-xs text-[#0B1528] leading-relaxed">
+            <div className="bg-[#FDFBF5] border-b border-[#E6D5A8] px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-[#231A0E] leading-relaxed">
                 <strong className="font-display">قاعدة البيانات السحابية متصلة وفارغة حالياً.</strong>{' '}
                 يمكنك إضافة بلاغ جديد يدوياً أو استيراد 10 سجلات ميدانية نموذجية لولاية الوادي لبدء التشغيل الفوري.
               </div>
@@ -1076,12 +1104,12 @@ export default function App() {
                 type="button"
                 disabled={seedingCloud}
                 onClick={() => void handleSeedCloudData()}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#0B1528] hover:bg-slate-800 text-white text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60 shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#231A0E] hover:bg-[#3A2B16] text-white text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60 shrink-0"
               >
                 {seedingCloud ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C8A24A]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
                 ) : (
-                  <UploadCloud className="w-3.5 h-3.5 text-[#C8A24A]" />
+                  <UploadCloud className="w-3.5 h-3.5 text-[#D4AF37]" />
                 )}
                 استيراد 10 سجلات نموذجية
               </button>
@@ -1090,7 +1118,7 @@ export default function App() {
 
           {/* Global Filter Bar (hidden on Audit & Reports sections which manage their own filters) */}
           {activeSection !== 'audit' && activeSection !== 'reports' && (
-            <div className="bg-white border-b border-[#E5DEC9] px-4 sm:px-6 py-3">
+            <div className="bg-white border-b border-[#E6D5A8] px-4 sm:px-6 py-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative flex-1 min-w-[200px] max-w-md">
                   <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1101,7 +1129,7 @@ export default function App() {
                       setFilters((prev) => ({ ...prev, search: e.target.value }))
                     }
                     placeholder="بحث برمز النقطة، الحي، الشارع، أو الجهة المكلفة..."
-                    className="w-full pr-9 pl-3 py-1.5 rounded-lg border border-slate-300 bg-[#FAF9F5] focus:bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 focus:border-[#C8A24A]"
+                    className="w-full pr-9 pl-3 py-1.5 rounded-lg border border-slate-300 bg-[#FDFBF5] focus:bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40 focus:border-[#D4AF37]"
                   />
                 </div>
 
@@ -1115,7 +1143,7 @@ export default function App() {
                     }))
                   }
                   aria-label="تصفية حسب البلدية"
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0B1528] focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#231A0E] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40 cursor-pointer"
                 >
                   <option value="الكل">جميع بلديات الولاية</option>
                   {MUNICIPALITIES.map((mun) => (
@@ -1131,7 +1159,7 @@ export default function App() {
                     setFilters((prev) => ({ ...prev, neighborhood: e.target.value }))
                   }
                   aria-label="تصفية حسب الحي"
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40 cursor-pointer"
                 >
                   <option value="الكل">كل الأحياء</option>
                   {availableNeighborhoods.map((n) => (
@@ -1150,7 +1178,7 @@ export default function App() {
                     }))
                   }
                   aria-label="تصفية حسب الحالة"
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40 cursor-pointer"
                 >
                   <option value="الكل">كل الحالات</option>
                   <option value="new">جديد</option>
@@ -1179,7 +1207,7 @@ export default function App() {
 
                 <div className="mr-auto hidden xl:flex items-center gap-2 text-xs text-slate-500 tabular-nums">
                   <span>السجلات المعروضة:</span>
-                  <strong className="text-[#0B1528]">{filteredRecords.length}</strong>
+                  <strong className="text-[#231A0E]">{filteredRecords.length}</strong>
                 </div>
               </div>
             </div>
@@ -1310,13 +1338,13 @@ export default function App() {
           className={`fixed bottom-5 left-5 z-[1200] no-print flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl border text-xs font-semibold ${
             toastMsg.kind === 'err'
               ? 'bg-[#7F1D1D] text-white border-red-400/50'
-              : 'bg-[#0B1528] text-white border-[#C8A24A]/50'
+              : 'bg-[#231A0E] text-white border-[#D4AF37]/50'
           }`}
         >
           {toastMsg.kind === 'err' ? (
             <AlertCircle className="w-4 h-4 text-red-300 shrink-0" />
           ) : (
-            <CheckCircle2 className="w-4 h-4 text-[#C8A24A] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0" />
           )}
           <span>{toastMsg.text}</span>
         </div>

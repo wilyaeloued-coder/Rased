@@ -4,14 +4,14 @@
 
 @layer base {
   :root {
-    --color-navy: #0B1528;
-    --color-navy-soft: #16243D;
-    --color-gold: #C8A24A;
-    --color-gold-dark: #9D792B;
-    --color-canvas: #F4F2EC;
+    --color-navy: #231A0E;
+    --color-navy-soft: #332614;
+    --color-gold: #D4AF37;
+    --color-gold-dark: #8A6512;
+    --color-canvas: #FBF7EE;
     --color-surface: #FFFFFF;
-    --color-surface-muted: #FAF9F5;
-    --color-border: #E5DEC9;
+    --color-surface-muted: #FDFBF5;
+    --color-border: #E6D5A8;
     --color-success: #16A34A;
     --color-warning: #D97706;
     --color-danger: #DC2626;
@@ -20,12 +20,12 @@
   html {
     font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
     direction: rtl;
-    background-color: #F4F2EC;
+    background-color: #FBF7EE;
     transition: background-color 180ms ease;
   }
 
   html.dark {
-    background-color: #060D1A;
+    background-color: #110D07;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -33,71 +33,71 @@
   }
 }
 
-/* El Oued Desert Night theme (screen only — A4 print reports remain pure white) */
+/* El Oued Royal Gold & Obsidian Night theme (screen only — A4 print reports remain pure white) */
 @media screen {
   html.dark body {
-    background-color: #060D1A;
-    color: #F1F5F9;
+    background-color: #110D07;
+    color: #FBF7EE;
   }
 
-  html.dark .no-print.bg-\[\#F4F2EC\],
-  html.dark .min-h-screen.bg-\[\#F4F2EC\] {
-    background-color: #060D1A;
-    color: #F1F5F9;
+  html.dark .no-print.bg-\[\#FBF7EE\],
+  html.dark .min-h-screen.bg-\[\#FBF7EE\] {
+    background-color: #110D07;
+    color: #FBF7EE;
   }
 
   /* Primary elevated surfaces */
   html.dark .no-print .bg-white,
   html.dark .no-print.bg-white {
-    background-color: #0F1A2E;
+    background-color: #1D160C;
   }
 
   /* Soft muted panels & headers */
-  html.dark .no-print .bg-\[\#FAF9F5\],
+  html.dark .no-print .bg-\[\#FDFBF5\],
   html.dark .no-print .bg-\[\#FAF9F6\],
   html.dark .no-print .bg-\[\#F8FAFC\],
   html.dark .no-print .bg-slate-50 {
-    background-color: #13213A;
+    background-color: #261D10;
   }
 
   html.dark .no-print .bg-slate-100 {
-    background-color: #1A2B48;
+    background-color: #302414;
   }
 
   /* Borders */
   html.dark .no-print .border-slate-100,
   html.dark .no-print .border-slate-200,
   html.dark .no-print .border-slate-200\/80,
-  html.dark .no-print .border-\[\#E5DEC9\] {
-    border-color: #223352;
+  html.dark .no-print .border-\[\#E6D5A8\] {
+    border-color: #3E2F1A;
   }
 
   html.dark .no-print .border-slate-300 {
-    border-color: #2D4268;
+    border-color: #523E22;
   }
 
   html.dark .no-print .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #1E2E4A;
+    border-color: #342716;
   }
 
   /* Typography hierarchy */
-  html.dark .no-print .text-\[\#0B1528\],
-  html.dark .no-print .text-\[\#0F172A\],
+  html.dark .no-print .text-\[\#231A0E\],
+  html.dark .no-print .text-\[\#2A1F10\],
   html.dark .no-print .text-slate-900,
   html.dark .no-print .text-slate-800 {
-    color: #F8FAFC;
+    color: #FBF7EE;
   }
 
   html.dark .no-print .text-slate-700 {
-    color: #E2E8F0;
+    color: #EFE5CE;
   }
 
   html.dark .no-print .text-slate-600 {
-    color: #CBD5E1;
+    color: #D8C9A6;
   }
 
   html.dark .no-print .text-slate-500 {
-    color: #94A3B8;
+    color: #B4A07A;
   }
 
   /* Hover states on cards/rows */
@@ -105,21 +105,21 @@
   html.dark .no-print .hover\:bg-slate-50\/80:hover,
   html.dark .no-print .hover\:bg-slate-100:hover,
   html.dark .no-print .hover\:bg-\[\#FAF9F6\]:hover {
-    background-color: #172742;
+    background-color: #2B2012;
   }
 
   /* Inputs & selects */
   html.dark .no-print input,
   html.dark .no-print select,
   html.dark .no-print textarea {
-    background-color: #0B1528;
-    color: #F8FAFC;
-    border-color: #2D4268;
+    background-color: #161009;
+    color: #FBF7EE;
+    border-color: #523E22;
   }
 
   html.dark .no-print input::placeholder,
   html.dark .no-print textarea::placeholder {
-    color: #64748B;
+    color: #8C7856;
   }
 
   /* Semantic soft badge tints in dark mode */
@@ -135,16 +135,16 @@
   }
 
   html.dark .no-print .bg-amber-50 {
-    background-color: rgba(217, 119, 6, 0.16);
+    background-color: rgba(212, 175, 55, 0.16);
   }
   html.dark .no-print .text-amber-900,
   html.dark .no-print .text-amber-800,
   html.dark .no-print .text-amber-700 {
-    color: #FCD34D;
+    color: #F0D06B;
   }
   html.dark .no-print .border-amber-200,
   html.dark .no-print .border-amber-300 {
-    border-color: rgba(245, 158, 11, 0.38);
+    border-color: rgba(212, 175, 55, 0.42);
   }
 
   html.dark .no-print .bg-red-50,
@@ -169,84 +169,86 @@
     border-color: rgba(56, 189, 248, 0.35);
   }
 
-  /* Keep dark-mode gold accents legible on dark navy */
-  html.dark .no-print .text-\[\#A68232\] {
-    color: #DFBC68;
+  /* Keep dark-mode gold accents luminous on dark obsidian bronze */
+  html.dark .no-print .text-\[\#9A7418\],
+  html.dark .no-print .text-\[\#8A6512\] {
+    color: #F0D06B;
   }
 
-  /* Keep buttons with explicit gold/light labels crisp */
-  html.dark .no-print button.bg-\[\#C8A24A\],
-  html.dark .no-print .bg-\[\#C8A24A\] {
-    color: #0B1528;
+  /* Primary metallic gold buttons stay rich & crisp with dark bronze ink */
+  html.dark .no-print button.bg-\[\#D4AF37\],
+  html.dark .no-print .bg-\[\#D4AF37\] {
+    color: #231A0E;
   }
 
-  /* Elevate navy action buttons against dark card surfaces */
-  html.dark .no-print button.bg-\[\#0F172A\],
-  html.dark .no-print button.bg-\[\#0B1528\] {
-    background-color: #1D3257;
-    border: 1px solid rgba(200, 162, 74, 0.35);
-    color: #F8FAFC;
+  /* Elevate bronze action buttons against dark card surfaces */
+  html.dark .no-print button.bg-\[\#2A1F10\],
+  html.dark .no-print button.bg-\[\#231A0E\] {
+    background-color: #362815;
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    color: #FBF7EE;
   }
-  html.dark .no-print button.bg-\[\#0F172A\]:hover,
-  html.dark .no-print button.bg-\[\#0B1528\]:hover {
-    background-color: #25406E;
+  html.dark .no-print button.bg-\[\#2A1F10\]:hover,
+  html.dark .no-print button.bg-\[\#231A0E\]:hover {
+    background-color: #46341B;
   }
 
   /* Neutral progress tracks & muted subtle badges */
   html.dark .no-print .bg-slate-200 {
-    background-color: #223352;
+    background-color: #3E2F1A;
   }
 
   /* Dark sidebar & topbar slightly deeper for contrast against cards */
-  html.dark .no-print aside .bg-\[\#0B1528\],
-  html.dark .no-print header.bg-\[\#0B1528\] {
-    background-color: #081121;
+  html.dark .no-print aside .bg-\[\#231A0E\],
+  html.dark .no-print header.bg-\[\#231A0E\],
+  html.dark .no-print nav.bg-\[\#231A0E\] {
+    background-color: #161009;
   }
 
   /* Leaflet popups & zoom buttons */
   html.dark .leaflet-container {
-    background-color: #0B1528 !important;
+    background-color: #1D160C !important;
   }
   html.dark .leaflet-popup-content-wrapper,
   html.dark .leaflet-popup-tip {
-    background: #0F1A2E !important;
-    color: #F8FAFC !important;
-    border-color: #223352 !important;
+    background: #1D160C !important;
+    color: #FBF7EE !important;
+    border-color: #3E2F1A !important;
   }
   html.dark .leaflet-control-zoom a {
-    background: #0F1A2E !important;
-    color: #F8FAFC !important;
-    border-color: #223352 !important;
+    background: #1D160C !important;
+    color: #F0D06B !important;
+    border-color: #3E2F1A !important;
   }
   html.dark .leaflet-control-zoom a:hover {
-    background: #172742 !important;
+    background: #2B2012 !important;
   }
 
   /* Active pill button highlight inside dark tab switchers */
   html.dark .no-print .bg-slate-100 button.bg-white,
   html.dark .no-print .bg-slate-100 .shadow-sm {
-    background-color: #0B1528;
-    color: #F8FAFC;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    background-color: #161009;
+    color: #F0D06B;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 
   /* Scrollbar in dark mode */
   html.dark ::-webkit-scrollbar-thumb {
-    background: #2D4268;
+    background: #523E22;
   }
   html.dark ::-webkit-scrollbar-thumb:hover {
-    background: #3F5A8A;
+    background: #7A5D30;
   }
 }
 
-/* Subtle El Oued architectural border motif for official headers */
+/* Signature metallic gold accent rule for official headers */
 .eloued-gold-rule {
   background-image: linear-gradient(
     to left,
     transparent,
-    rgba(200, 162, 74, 0.75) 20%,
-    rgba(200, 162, 74, 0.95) 50%,
-    rgba(200, 162, 74, 0.75) 80%,
+    rgba(154, 116, 24, 0.7) 18%,
+    rgba(240, 208, 107, 1) 50%,
+    rgba(154, 116, 24, 0.7) 82%,
     transparent
   );
   height: 2px;
@@ -297,7 +299,7 @@
 }
 
 .leaflet-control-zoom a {
-  color: #0F172A !important;
+  color: #231A0E !important;
   background: #FFFFFF !important;
 }
 
@@ -338,7 +340,7 @@
 
   html, body {
     background: #FFFFFF !important;
-    color: #0F172A !important;
+    color: #231A0E !important;
     font-size: 11px !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;

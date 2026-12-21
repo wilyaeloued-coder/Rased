@@ -82,23 +82,23 @@ export function DataReportsModal({
       aria-label="البيانات والتقارير"
     >
       <div
-        className="absolute inset-0 bg-slate-950/50 backdrop-blur-[1px]"
+        className="absolute inset-0 bg-[#110D07]/60 backdrop-blur-[1px]"
         onClick={onClose}
       />
 
       <div className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
         {/* Header */}
-        <div className="bg-[#0F172A] text-white px-6 py-4 flex items-center justify-between">
+        <div className="bg-[#2A1F10] text-white px-6 py-4 flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-bold">البيانات والتقارير التنفيذية</h2>
-            <p className="text-xs text-slate-300 mt-0.5 tabular-nums">
+            <p className="text-xs text-amber-100/80 mt-0.5 tabular-nums">
               التخزين المحلي يضم حالياً {records.length} سجلاً ميدانياً دون الحاجة للاتصال بخادم خارجي
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-2 rounded-lg text-amber-100/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="إغلاق"
           >
             <X className="w-5 h-5" />
@@ -139,7 +139,7 @@ export function DataReportsModal({
                 onClose();
                 window.setTimeout(onPrintReport, 150);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#C8A24A] hover:bg-[#A68232] text-[#0F172A] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#D4AF37] hover:bg-[#9A7418] text-[#2A1F10] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               طباعة التقرير
@@ -157,7 +157,7 @@ export function DataReportsModal({
                   text: 'تم تصدير ملف CSV متوافق مع Excel واللغة العربية (UTF-8 BOM).',
                 });
               }}
-              className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#0F172A] hover:bg-slate-50 text-right transition-colors cursor-pointer"
+              className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#2A1F10] hover:bg-slate-50 text-right transition-colors cursor-pointer"
             >
               <FileSpreadsheet className="w-5 h-5 text-[#16A34A] shrink-0 mt-0.5" />
               <div>
@@ -179,9 +179,9 @@ export function DataReportsModal({
                   text: 'تم تحميل نسخة احتياطية كاملة بصيغة JSON.',
                 });
               }}
-              className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#0F172A] hover:bg-slate-50 text-right transition-colors cursor-pointer"
+              className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#2A1F10] hover:bg-slate-50 text-right transition-colors cursor-pointer"
             >
-              <Download className="w-5 h-5 text-[#0F172A] shrink-0 mt-0.5" />
+              <Download className="w-5 h-5 text-[#2A1F10] shrink-0 mt-0.5" />
               <div>
                 <div className="text-xs font-bold text-slate-900">
                   تصدير نسخة JSON
@@ -192,7 +192,7 @@ export function DataReportsModal({
               </div>
             </button>
 
-            <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#0F172A] hover:bg-slate-50 text-right transition-colors cursor-pointer sm:col-span-2">
+            <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#2A1F10] hover:bg-slate-50 text-right transition-colors cursor-pointer sm:col-span-2">
               <Upload className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
               <div>
                 <div className="text-xs font-bold text-slate-900">
