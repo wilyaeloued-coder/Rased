@@ -71,17 +71,14 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Validate connection to Firestore on startup (logs clearly only if client is offline)
-let connectionTested = false;
+// Validate connection to Firestore on startup and allow retries after offline errors
 export async function testFirestoreConnection(): Promise<boolean> {
-  if (connectionTested) return true;
-  connectionTested = true;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firestore client appears offline. Falling back to local cache.');
+      console.warn('Firestore client appears offline. Will retry when online.');
       return false;
     }
     // Permission denied on default-deny test doc confirms server reachability

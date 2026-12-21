@@ -26,6 +26,7 @@ import {
   Moon,
   FileSpreadsheet,
   Megaphone,
+  Upload,
 } from 'lucide-react';
 import {
   MUNICIPALITIES,
@@ -242,10 +243,10 @@ export default function App() {
     navigatePortal('report');
   };
 
-  // Global Filters (Default: بلدية الوادي)
+  // Global Filters (Default: جميع بلديات الولاية so every incoming report is visible immediately)
   const [filters, setFilters] = useState<GlobalFilters>({
     search: '',
-    municipality: 'الوادي',
+    municipality: 'الكل',
     neighborhood: 'الكل',
     axis: 'الكل',
     status: 'الكل',
@@ -256,13 +257,15 @@ export default function App() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [addModalCategory, setAddModalCategory] = useState<PillarCategory>('cleanliness');
   const [isDataModalOpen, setIsDataModalOpen] = useState(false);
+  const [syncingLocal, setSyncingLocal] = useState(false);
   const [toastMsg, setToastMsg] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
 
-  const cloudReadActive = Boolean(cloudReachable);
-  const cloudMode = Boolean(authReady && user && isVerified && cloudReachable);
+  const [snapshotConnected, setSnapshotConnected] = useState(false);
+  const cloudReadActive = Boolean(cloudReachable || snapshotConnected);
+  const cloudMode = Boolean(authReady && user && isVerified && cloudReadActive);
   const actorName = profile?.displayName || user?.displayName || 'مستخدم المنظومة';
 
-  // Persist local preview records only when not in cloud mode
+  // Persist local preview records
   useEffect(() => {
     saveRecords(localRecords);
   }, [localRecords]);
@@ -271,18 +274,13 @@ export default function App() {
     savePhotoOverrides(photoOverrides);
   }, [photoOverrides]);
 
-  // Live public Firestore subscription for wilaya field_records (enables live citizen reports in /admin and /track)
+  // Always attach live Firestore subscription (SDK handles offline cache & reconnect automatically)
   useEffect(() => {
-    if (!cloudReadActive) {
-      setCloudRecords(null);
-      setCloudError(null);
-      return;
-    }
-
     setCloudError(null);
     const unsubRecords = subscribeFieldRecords(
       (items) => {
         setCloudRecords(items);
+        setSnapshotConnected(true);
         setCloudError(null);
       },
       () => {
@@ -293,7 +291,7 @@ export default function App() {
     return () => {
       unsubRecords();
     };
-  }, [cloudReadActive]);
+  }, []);
 
   // Audit logs subscription remains strictly gated on verified authenticated staff
   useEffect(() => {
@@ -336,10 +334,27 @@ export default function App() {
     }, 3400);
   };
 
-  // Merge active dataset (live Firestore when reachable, else local preview) + local photo previews
+  // Merge cloud + local records (prefer cloud when same id exists) so local reports never disappear
+  const localOnlyRecords = useMemo(() => {
+    if (!cloudRecords || cloudRecords.length === 0) return localRecords;
+    const cloudIds = new Set(cloudRecords.map((r) => r.id));
+    return localRecords.filter((r) => !cloudIds.has(r.id));
+  }, [cloudRecords, localRecords]);
+
   const records = useMemo(() => {
-    const source = cloudReadActive && cloudRecords !== null ? cloudRecords : localRecords;
-    return source.map((rec) => {
+    const byId = new Map<string, FieldRecord>();
+    for (const r of localRecords) {
+      byId.set(r.id, r);
+    }
+    if (cloudRecords) {
+      for (const r of cloudRecords) {
+        byId.set(r.id, r);
+      }
+    }
+    const merged = Array.from(byId.values()).sort(
+      (a, b) => new Date(b.reportedAt).getTime() - new Date(a.reportedAt).getTime()
+    );
+    return merged.map((rec) => {
       const ov = photoOverrides[rec.id];
       if (!ov) return rec;
       return {
@@ -348,13 +363,47 @@ export default function App() {
         ...(ov.afterImage ? { afterImage: ov.afterImage } : {}),
       };
     });
-  }, [cloudReadActive, cloudRecords, localRecords, photoOverrides]);
+  }, [cloudRecords, localRecords, photoOverrides]);
 
   const auditLogs = useMemo(() => {
     return cloudMode ? cloudAuditLogs : localAuditLogs;
   }, [cloudMode, cloudAuditLogs, localAuditLogs]);
 
-  const cloudIsEmpty = cloudReadActive && cloudRecords !== null && cloudRecords.length === 0;
+  const cloudIsEmpty =
+    cloudReadActive && cloudRecords !== null && cloudRecords.length === 0 && localOnlyRecords.length === 0;
+
+  const handleSyncLocalToCloud = async () => {
+    if (localOnlyRecords.length === 0 || syncingLocal) return;
+    setSyncingLocal(true);
+    let uploaded = 0;
+    const uploadedIds = new Set<string>();
+    try {
+      for (const rec of localOnlyRecords) {
+        const beforeDataUrl =
+          photoOverrides[rec.id]?.beforeImage ||
+          (rec.beforeImage && rec.beforeImage.startsWith('data:') ? rec.beforeImage : undefined);
+        try {
+          if (cloudMode && user) {
+            await createFieldRecordInCloud(rec, user.uid, actorName, beforeDataUrl);
+          } else {
+            await createCitizenReportInCloud(rec, beforeDataUrl);
+          }
+          uploaded += 1;
+          uploadedIds.add(rec.id);
+        } catch (err) {
+          console.warn('فشل رفع السجل المحلي:', rec.code, err);
+        }
+      }
+      if (uploadedIds.size > 0) {
+        setLocalRecords((prev) => prev.filter((r) => !uploadedIds.has(r.id)));
+        showToast(`تم رفع ${uploaded} بلاغ إلى قاعدة البيانات المركزية`);
+      } else {
+        showToast('تعذر رفع البلاغات المحلية حالياً. تحقق من اتصال الإنترنت.', 'err');
+      }
+    } finally {
+      setSyncingLocal(false);
+    }
+  };
 
   // Unique neighborhoods list derived from active municipality scope
   const availableNeighborhoods = useMemo(() => {
@@ -790,7 +839,7 @@ export default function App() {
     setPhotoOverrides({});
     setFilters({
       search: '',
-      municipality: 'الوادي',
+      municipality: 'الكل',
       neighborhood: 'الكل',
       axis: 'الكل',
       status: 'الكل',
@@ -808,7 +857,7 @@ export default function App() {
     filters.neighborhood !== 'الكل' ||
     filters.status !== 'الكل' ||
     filters.axis !== 'الكل' ||
-    filters.municipality !== 'الوادي';
+    filters.municipality !== 'الكل';
 
   const currentSectionLabel =
     NAV_ITEMS.find((i) => i.id === activeSection)?.label || 'لوحة القيادة التنفيذية';
@@ -1214,6 +1263,28 @@ export default function App() {
             </div>
           )}
 
+          {/* Local-only Reports Sync Banner */}
+          {localOnlyRecords.length > 0 && cloudReadActive && !presentationMode && (
+            <div className="bg-amber-50 border-b border-amber-300 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+              <span>
+                توجد <strong className="tabular-nums">{localOnlyRecords.length}</strong> بلاغات محفوظة محلياً على هذا الجهاز ولم تُرفع بعد إلى قاعدة البيانات المركزية.
+              </span>
+              <button
+                type="button"
+                disabled={syncingLocal}
+                onClick={() => void handleSyncLocalToCloud()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#231A0E] hover:bg-[#3A2B16] text-[#FCEAB0] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
+              >
+                {syncingLocal ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5 text-[#D4AF37]" />
+                )}
+                {syncingLocal ? 'جاري الرفع...' : 'رفع البلاغات لقاعدة البيانات'}
+              </button>
+            </div>
+          )}
+
           {/* Clean Empty Cloud DB Notice */}
           {cloudIsEmpty && !presentationMode && (
             <div className="bg-[#FDFBF5] border-b border-[#E6D5A8] px-4 sm:px-6 py-2.5 text-xs text-[#231A0E]">
@@ -1298,7 +1369,7 @@ export default function App() {
                     onClick={() =>
                       setFilters({
                         search: '',
-                        municipality: 'الوادي',
+                        municipality: 'الكل',
                         neighborhood: 'الكل',
                         axis: 'الكل',
                         status: 'الكل',

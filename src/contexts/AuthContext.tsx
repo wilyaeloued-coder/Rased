@@ -52,7 +52,14 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    void testFirestoreConnection().then((ok) => setCloudReachable(ok));
+    const check = () => {
+      void testFirestoreConnection().then((ok) => setCloudReachable(ok));
+    };
+    check();
+    window.addEventListener('online', check);
+    return () => {
+      window.removeEventListener('online', check);
+    };
   }, []);
 
   useEffect(() => {

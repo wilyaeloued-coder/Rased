@@ -264,7 +264,9 @@ export async function createFieldRecordInCloud(
   actorName: string,
   beforeDataUrl?: string
 ): Promise<string> {
-  const docId = sanitizeId(record.id || `rec_${Date.now()}`);
+  const docId = sanitizeId(
+    record.id || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+  );
   const validMedia = isValidCloudMediaDataUrl(beforeDataUrl) ? beforeDataUrl : undefined;
   try {
     const payload = buildRecordPayload(
@@ -288,11 +290,15 @@ export async function createFieldRecordInCloud(
     await batch.commit();
 
     if (validMedia) {
-      await setDoc(doc(db, RECORDS_COL, docId, 'media', 'before'), {
-        slot: 'before',
-        dataUrl: validMedia,
-        updatedAt: serverTimestamp(),
-      });
+      try {
+        await setDoc(doc(db, RECORDS_COL, docId, 'media', 'before'), {
+          slot: 'before',
+          dataUrl: validMedia,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (mediaErr) {
+        console.warn('تم حفظ البلاغ لكن تعذر رفع الصورة المرفقة:', mediaErr);
+      }
     }
     return docId;
   } catch (error) {
@@ -308,7 +314,9 @@ export async function createCitizenReportInCloud(
   record: FieldRecord,
   beforeDataUrl?: string
 ): Promise<string> {
-  const docId = sanitizeId(record.id || `rec_${Date.now()}`);
+  const docId = sanitizeId(
+    record.id || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+  );
   const validMedia = isValidCloudMediaDataUrl(beforeDataUrl) ? beforeDataUrl : undefined;
   try {
     const citizenRecord: FieldRecord = {
@@ -328,11 +336,15 @@ export async function createCitizenReportInCloud(
     await setDoc(doc(db, RECORDS_COL, docId), payload);
 
     if (validMedia) {
-      await setDoc(doc(db, RECORDS_COL, docId, 'media', 'before'), {
-        slot: 'before',
-        dataUrl: validMedia,
-        updatedAt: serverTimestamp(),
-      });
+      try {
+        await setDoc(doc(db, RECORDS_COL, docId, 'media', 'before'), {
+          slot: 'before',
+          dataUrl: validMedia,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (mediaErr) {
+        console.warn('تم حفظ بلاغ المواطن لكن تعذر رفع الصورة المرفقة:', mediaErr);
+      }
     }
     return docId;
   } catch (error) {
