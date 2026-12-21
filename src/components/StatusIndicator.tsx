@@ -14,6 +14,7 @@ import {
   Droplets,
   Wind,
   Timer,
+  ShieldAlert,
 } from 'lucide-react';
 import type { PillarCategory, PriorityLevel, RecordStatus } from '../types/rasd';
 import { CATEGORY_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../types/rasd';
@@ -40,6 +41,16 @@ export function StatusText({ status }: { status: RecordStatus }) {
           <Clock className="w-2.5 h-2.5" strokeWidth={2.75} />
         </span>
         {STATUS_LABELS.in_progress}
+      </span>
+    );
+  }
+  if (status === 'pending_review') {
+    return (
+      <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-700 whitespace-nowrap transition-all duration-200">
+        <span className="w-4 h-4 rounded-full bg-slate-600 text-white flex items-center justify-center shrink-0">
+          <ShieldAlert className="w-2.5 h-2.5" strokeWidth={2.5} />
+        </span>
+        {STATUS_LABELS.pending_review}
       </span>
     );
   }
@@ -127,6 +138,14 @@ export function SlaText({
   status: RecordStatus;
   showMeter?: boolean;
 }) {
+  if (status === 'pending_review') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+        <ShieldAlert className="w-3 h-3 shrink-0" />
+        بانتظار التأكيد الأولي
+      </span>
+    );
+  }
   if (status === 'completed') {
     return (
       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#15803D] tabular-nums whitespace-nowrap">
@@ -200,6 +219,17 @@ export function MaintenanceAlertBadge({
  * Compact 3-step lifecycle progress bar (جديد -> قيد المعالجة -> مكتمل).
  */
 export function StatusProgressSteps({ status }: { status: RecordStatus }) {
+  if (status === 'pending_review') {
+    return (
+      <div
+        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-700"
+        aria-label="بانتظار المراجعة الأولية"
+      >
+        <ShieldAlert className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+        <span>بانتظار المراجعة الأولية من المشرف قبل الاعتماد الرسمي</span>
+      </div>
+    );
+  }
   const currentIdx = status === 'new' ? 0 : status === 'in_progress' ? 1 : 2;
   const steps: Array<{ label: string; color: string }> = [
     { label: 'جديد', color: '#DC2626' },

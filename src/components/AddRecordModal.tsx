@@ -1,9 +1,10 @@
 import { useState, type FormEvent, type ChangeEvent } from 'react';
-import { X, Upload, MapPin, Loader2 } from 'lucide-react';
+import { X, Upload, MapPin, Loader2, ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
 import {
   getNeighborhoodsForMunicipality,
   MUNICIPALITIES,
   MUNICIPALITY_COORDS,
+  REJECTION_REASON_TITLES,
   type CleanlinessType,
   type FieldRecord,
   type LightingAxis,
@@ -12,15 +13,19 @@ import {
   type PillarCategory,
   type PriorityLevel,
   type RecordStatus,
+  type RejectedAttemptRecord,
 } from '../types/rasd';
 import { generateNextCode } from '../utils/formatters';
 import { compressImageForCloud } from '../utils/image';
+import { validateImageFileRules } from '../utils/moderation';
+import { moderateAndVerifySubmission } from '../services/moderationService';
 import { InteractiveMap } from './InteractiveMap';
 
 interface AddRecordModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAdd: (record: FieldRecord) => void;
+  onAdd: (record: FieldRecord) => Promise<unknown> | void;
+  onLogRejection?: (attempt: RejectedAttemptRecord) => Promise<void> | void;
   existingRecords: FieldRecord[];
   defaultCategory?: PillarCategory;
   defaultMunicipality?: 'الكل' | MunicipalityName;
@@ -31,6 +36,7 @@ export function AddRecordModal({
   isOpen,
   onClose,
   onAdd,
+  onLogRejection,
   existingRecords,
   defaultCategory = 'cleanliness',
   defaultMunicipality = 'الوادي',
@@ -46,7 +52,7 @@ export function AddRecordModal({
   );
   const [street, setStreet] = useState<string>('');
   const [title, setTitle] = useState<string>('');
-  const [status, setStatus] = useState<RecordStatus>('new');
+  const [status, setStatus] = useState<Exclude<RecordStatus, 'pending_review'>>('new');
   const [priority, setPriority] = useState<PriorityLevel>('medium');
   const [assignedTeam, setAssignedTeam] = useState<string>(
     `وحدة التدخل الميداني — بلدية ${initMun}`
@@ -70,9 +76,11 @@ export function AddRecordModal({
   // Coordinates & photo
   const [lat, setLat] = useState<number>(MUNICIPALITY_COORDS[initMun].lat);
   const [lng, setLng] = useState<number>(MUNICIPALITY_COORDS[initMun].lng);
-  const [showMapPicker, setShowMapPicker] = useState<boolean>(false);
+  const [locationConfirmed, setLocationConfirmed] = useState<boolean>(false);
+  const [showMapPicker, setShowMapPicker] = useState<boolean>(true);
   const [imageData, setImageData] = useState<string | undefined>(undefined);
   const [compressing, setCompressing] = useState<boolean>(false);
+  const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   if (!isOpen) return null;
@@ -85,78 +93,137 @@ export function AddRecordModal({
     setNeighborhood(nextHoods[0] || '');
     setLat(MUNICIPALITY_COORDS[val].lat);
     setLng(MUNICIPALITY_COORDS[val].lng);
+    setLocationConfirmed(false);
     setAssignedTeam(`وحدة التدخل الميداني — بلدية ${val}`);
   };
 
   const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setErrorMsg('');
     setCompressing(true);
     try {
+      const ruleCheck = await validateImageFileRules(file);
+      if (!ruleCheck.valid) {
+        const rCode = ruleCheck.reasonCode || 'invalid_image_format';
+        setErrorMsg(
+          ruleCheck.message || 'صيغة أو مواصفات الصورة غير مطابقة لشروط المنصة.'
+        );
+        if (onLogRejection) {
+          await onLogRejection({
+            id: `rej_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            reasonCode: rCode,
+            reasonLabel: REJECTION_REASON_TITLES[rCode],
+            category,
+            municipality,
+            neighborhood,
+            source: 'admin',
+            hadImage: true,
+            visibility: 'wilaya',
+            createdAt: new Date().toISOString(),
+          });
+        }
+        return;
+      }
+
       const compressed = await compressImageForCloud(file);
       setImageData(compressed);
-    } catch {
-      setErrorMsg('تعذر ضغط أو قراءة الصورة المختارة. يرجى اختيار صورة صالحة.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'تعذر ضغط أو قراءة الصورة المختارة. يرجى اختيار صورة صالحة.'
+      );
     } finally {
       setCompressing(false);
     }
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (title.trim().length < 3) {
-      setErrorMsg('يرجى إدخال عنوان واضح للبلاغ (3 أحرف على الأقل).');
-      return;
-    }
-    if (!municipalityNeighborhoods.includes(neighborhood)) {
-      setErrorMsg('يرجى اختيار حي تابع للبلدية المحددة من بلديات ولاية الوادي.');
-      return;
-    }
+    if (submitting || compressing) return;
+    setErrorMsg('');
+
     if (category === 'afforestation' && Number(survivingCount) > Number(plantedCount)) {
       setErrorMsg('عدد الأشجار الناجية لا يمكن أن يتجاوز العدد المغروس.');
       return;
     }
 
-    const now = new Date().toISOString();
-    const newRecord: FieldRecord = {
-      id: `rec-${Date.now()}`,
-      code: generateNextCode(existingRecords, category, municipality),
-      category,
-      title: title.trim(),
-      municipality,
-      neighborhood: neighborhood.trim(),
-      street: street.trim() || `${neighborhood.trim()} — بلدية ${municipality}`,
-      lat: Number(lat) || MUNICIPALITY_COORDS[municipality].lat,
-      lng: Number(lng) || MUNICIPALITY_COORDS[municipality].lng,
-      status,
-      priority,
-      assignedTeam: assignedTeam.trim() || 'الفرقة البلدية المختصة',
-      reportedAt: now,
-      updatedAt: now,
-      notes: notes.trim() || 'بلاغ ميداني مسجل عبر منظومة رصد الوادي.',
-      beforeImage: imageData,
-      ...(category === 'cleanliness' && { cleanlinessType }),
-      ...(category === 'lighting' && {
-        lightingFaultType,
-        lightingAxis,
-        affectedPolesCount: Number(affectedPolesCount) || 1,
-      }),
-      ...(category === 'afforestation' && {
-        treeSpecies: treeSpecies.trim() || 'نخيل وأشجار ظل',
-        plantedCount: Math.max(1, Number(plantedCount) || 1),
-        survivingCount: Math.min(
-          Math.max(0, Number(survivingCount) || 0),
-          Math.max(1, Number(plantedCount) || 1)
-        ),
-        lastIrrigationDate,
-        needsMaintenance,
-        maintenanceReason: needsMaintenance ? maintenanceReason.trim() : undefined,
-      }),
-    };
+    setSubmitting(true);
+    try {
+      const moderation = await moderateAndVerifySubmission({
+        input: {
+          category,
+          title,
+          notes,
+          municipality,
+          neighborhood,
+          street,
+          lat,
+          lng,
+          locationConfirmed,
+        },
+        imageDataUrl: imageData,
+        source: 'admin',
+        skipVisionCheck: !imageData,
+        onRecordRejected: onLogRejection,
+      });
 
-    onAdd(newRecord);
-    onClose();
+      if (!moderation.allowed) {
+        // Keep all form fields & attachments intact so the operator can easily correct them
+        setErrorMsg(
+          moderation.rejection?.message || 'تعذر قبول البلاغ وفق قواعد الجودة والتحقق.'
+        );
+        return;
+      }
+
+      const effectiveStatus: RecordStatus =
+        moderation.assignedStatus === 'pending_review' ? 'pending_review' : status;
+
+      const now = new Date().toISOString();
+      const newRecord: FieldRecord = {
+        id: `rec-${Date.now()}`,
+        code: generateNextCode(existingRecords, category, municipality),
+        category,
+        title: title.trim(),
+        municipality,
+        neighborhood: neighborhood.trim(),
+        street: street.trim(),
+        lat: Number(lat) || MUNICIPALITY_COORDS[municipality].lat,
+        lng: Number(lng) || MUNICIPALITY_COORDS[municipality].lng,
+        status: effectiveStatus,
+        priority,
+        assignedTeam: assignedTeam.trim() || 'الفرقة البلدية المختصة',
+        reportedAt: now,
+        updatedAt: now,
+        notes:
+          effectiveStatus === 'pending_review'
+            ? `${notes.trim() || 'بلاغ ميداني مسجل عبر منظومة رصد الوادي.'}\n[تنبيه آلي]: بانتظار المراجعة الأولية لعدم توفر الفحص الآلي للصورة.`
+            : notes.trim() || 'بلاغ ميداني مسجل عبر منظومة رصد الوادي.',
+        beforeImage: imageData,
+        ...(category === 'cleanliness' && { cleanlinessType }),
+        ...(category === 'lighting' && {
+          lightingFaultType,
+          lightingAxis,
+          affectedPolesCount: Number(affectedPolesCount) || 1,
+        }),
+        ...(category === 'afforestation' && {
+          treeSpecies: treeSpecies.trim() || 'نخيل وأشجار ظل',
+          plantedCount: Math.max(1, Number(plantedCount) || 1),
+          survivingCount: Math.min(
+            Math.max(0, Number(survivingCount) || 0),
+            Math.max(1, Number(plantedCount) || 1)
+          ),
+          lastIrrigationDate,
+          needsMaintenance,
+          maintenanceReason: needsMaintenance ? maintenanceReason.trim() : undefined,
+        }),
+      };
+
+      await onAdd(newRecord);
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -193,10 +260,21 @@ export function AddRecordModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+          <div className="bg-[#EDF2EF] border border-[#D7E2DC] rounded-xl px-3.5 py-2.5 text-[11px] text-[#004B27] flex items-center gap-2 leading-relaxed">
+            <ShieldCheck className="w-4 h-4 text-[#006233] shrink-0" />
+            <span>
+              تخضع البلاغات الميدانية لفحص الصرامة والجودة (النظافة، الإنارة، التشجير فقط) مع تحديد الشارع والموقع الجغرافي بدقة.
+            </span>
+          </div>
+
           {errorMsg && (
-            <div className="bg-red-50 border border-red-200 text-[#DC2626] text-xs font-semibold px-3.5 py-2.5 rounded-lg">
-              {errorMsg}
+            <div
+              role="alert"
+              className="bg-red-50 border border-red-200 text-[#DC2626] text-xs font-bold px-3.5 py-2.5 rounded-lg flex items-start gap-2 leading-relaxed"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
             </div>
           )}
 
@@ -283,7 +361,7 @@ export function AddRecordModal({
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              الشارع أو المعلم القريب
+              الشارع أو المعلم القريب *
             </label>
             <input
               type="text"
@@ -291,6 +369,7 @@ export function AddRecordModal({
               onChange={(e) => setStreet(e.target.value)}
               placeholder="مثال: مقابل المدرسة الابتدائية أو المسجد"
               className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#006233]/50"
+              required
             />
           </div>
 
@@ -467,7 +546,9 @@ export function AddRecordModal({
               </label>
               <select
                 value={status}
-                onChange={(e) => setStatus(e.target.value as RecordStatus)}
+                onChange={(e) =>
+                  setStatus(e.target.value as Exclude<RecordStatus, 'pending_review'>)
+                }
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
               >
                 <option value="new">جديد</option>
@@ -491,39 +572,68 @@ export function AddRecordModal({
             </div>
           )}
 
-          {/* Coordinates with optional map picker */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-700">
-                الإحداثيات الجغرافية
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowMapPicker((p) => !p)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#006233] hover:text-[#006233] cursor-pointer"
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                {showMapPicker ? 'إخفاء الخريطة' : 'التحديد بالنقر على الخريطة'}
-              </button>
+          {/* Coordinates with map picker & mandatory confirmation */}
+          <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-[#F4F7F5]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-bold text-slate-700">
+                  الإحداثيات الجغرافية الدقيقة *
+                </label>
+                {locationConfirmed ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#16A34A]">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    مؤكدة
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-bold text-[#D97706]">
+                    بانتظار التأكيد على الخريطة أو GPS
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {!locationConfirmed && (
+                  <button
+                    type="button"
+                    onClick={() => setLocationConfirmed(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:border-[#006233] text-[11px] font-bold text-[#004B27] cursor-pointer"
+                  >
+                    اعتماد إحداثيات {municipality}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowMapPicker((p) => !p)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#006233] hover:text-[#004B27] cursor-pointer"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  {showMapPicker ? 'إخفاء الخريطة' : 'تحديد على الخريطة'}
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <input
                 type="number"
                 step="0.00001"
                 value={lat}
-                onChange={(e) => setLat(Number(e.target.value))}
+                onChange={(e) => {
+                  setLat(Number(e.target.value));
+                  setLocationConfirmed(true);
+                }}
                 dir="ltr"
                 placeholder="خط العرض (Lat)"
-                className="px-3 py-2 rounded-lg border border-slate-300 text-xs tabular-nums"
+                className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs tabular-nums"
               />
               <input
                 type="number"
                 step="0.00001"
                 value={lng}
-                onChange={(e) => setLng(Number(e.target.value))}
+                onChange={(e) => {
+                  setLng(Number(e.target.value));
+                  setLocationConfirmed(true);
+                }}
                 dir="ltr"
                 placeholder="خط الطول (Lng)"
-                className="px-3 py-2 rounded-lg border border-slate-300 text-xs tabular-nums"
+                className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs tabular-nums"
               />
             </div>
             {showMapPicker && (
@@ -536,6 +646,7 @@ export function AddRecordModal({
                   onPickCoords={(c) => {
                     setLat(c.lat);
                     setLng(c.lng);
+                    setLocationConfirmed(true);
                   }}
                   showLayerControls={false}
                   showGpsButton
@@ -549,60 +660,79 @@ export function AddRecordModal({
           {/* Notes & Image Upload */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              ملاحظات وتفاصيل إضافية
+              الوصف والملاحظات الميدانية *
             </label>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="اكتب أي تفاصيل ميدانية أو توصيات لفرقة التدخل..."
+              placeholder="صف المشكلة الميدانية بدقة (تراكم نفايات، أعمدة معطلة، أو حاجة للتشجير والسقي)..."
               className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#006233]/50"
             />
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer">
-              {compressing ? (
-                <Loader2 className="w-4 h-4 text-[#006233] animate-spin" />
-              ) : (
-                <Upload className="w-4 h-4 text-[#006233]" />
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-dashed border-[#006233]/60 bg-[#EDF2EF] hover:bg-[#D7E2DC] text-xs font-bold text-[#004B27] cursor-pointer">
+                {compressing ? (
+                  <Loader2 className="w-4 h-4 text-[#006233] animate-spin" />
+                ) : (
+                  <Upload className="w-4 h-4 text-[#006233]" />
+                )}
+                {compressing
+                  ? 'جارٍ فحص وضغط الصورة...'
+                  : imageData
+                    ? 'تم فحص وضغط الصورة (تغيير)'
+                    : 'إرفاق صورة ميدانية (JPG / PNG / WEBP)'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  disabled={compressing || submitting}
+                  className="hidden"
+                  onChange={(e) => void handleImageUpload(e)}
+                />
+              </label>
+              {imageData && (
+                <div className="relative">
+                  <img
+                    src={imageData}
+                    alt="معاينة الصورة المرفقة"
+                    className="w-14 h-10 object-cover rounded border border-slate-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setImageData(undefined)}
+                    className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-[#DC2626] text-white flex items-center justify-center cursor-pointer"
+                    aria-label="إزالة الصورة"
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                </div>
               )}
-              {compressing
-                ? 'جارٍ ضغط الصورة...'
-                : imageData
-                  ? 'تم إرفاق وضغط الصورة (تغيير)'
-                  : 'إرفاق صورة ميدانية (ضغط تلقائي)'}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={(e) => void handleImageUpload(e)}
-              />
-            </label>
-            {imageData && (
-              <img
-                src={imageData}
-                alt="معاينة الصورة المرفقة"
-                className="w-12 h-9 object-cover rounded border border-slate-200"
-              />
-            )}
+            </div>
+            <p className="text-[11px] text-slate-500">
+              يتم فحص الصور المرفقة للتحقق من صلتها بالميدان. في حال تعذر الفحص الآلي، يدخل السجل بحالة "بانتظار المراجعة الأولية".
+            </p>
           </div>
 
           {/* Footer actions */}
           <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
             <button
               type="button"
+              disabled={submitting}
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
             >
               إلغاء
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-[#006233] hover:bg-[#00391D] text-white text-xs font-bold transition-colors cursor-pointer"
+              disabled={submitting || compressing}
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-[#006233] hover:bg-[#00391D] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
             >
-              حفظ الرصد الميداني
+              {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {submitting ? 'جاري التحقق والحفظ...' : 'حفظ الرصد الميداني'}
             </button>
           </div>
         </form>

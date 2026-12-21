@@ -65,6 +65,8 @@ export function getStatusHexColor(status: RecordStatus): string {
       return '#16A34A';
     case 'in_progress':
       return '#D97706';
+    case 'pending_review':
+      return '#475569';
     case 'new':
       return '#DC2626';
   }
@@ -76,6 +78,8 @@ export function getStatusColorClass(status: RecordStatus): string {
       return 'text-[#16A34A]';
     case 'in_progress':
       return 'text-[#D97706]';
+    case 'pending_review':
+      return 'text-slate-600';
     case 'new':
       return 'text-[#DC2626]';
   }

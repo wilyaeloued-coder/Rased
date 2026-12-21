@@ -17,9 +17,11 @@ import {
   Save,
   Camera,
   Loader2,
+  ShieldAlert,
 } from 'lucide-react';
 import type { FieldRecord, RecordStatus } from '../types/rasd';
 import { compressImageForCloud } from '../utils/image';
+import { validateImageFileRules } from '../utils/moderation';
 import { getFieldMediaFromCloud } from '../services/firestoreService';
 import {
   formatArabicDateTime,
@@ -48,6 +50,7 @@ interface RecordDetailDrawerProps {
   ) => void;
   onUpdateImage: (id: string, which: 'before' | 'after', dataUrl: string) => Promise<boolean | void> | boolean | void;
   onDelete: (id: string) => void;
+  onRejectPending?: (record: FieldRecord) => void;
   cloudMode?: boolean;
   cloudReadActive?: boolean;
   isAdmin?: boolean;
@@ -61,6 +64,7 @@ export function RecordDetailDrawer({
   onUpdateDetails,
   onUpdateImage,
   onDelete,
+  onRejectPending,
   cloudMode = false,
   cloudReadActive = false,
   isAdmin = false,
@@ -174,6 +178,13 @@ export function RecordDetailDrawer({
     setPhotoError('');
     setUploadingSlot(which);
     try {
+      const ruleCheck = await validateImageFileRules(file);
+      if (!ruleCheck.valid) {
+        setPhotoError(
+          ruleCheck.message || 'صيغة أو مواصفات الصورة غير مطابقة لشروط المنصة.'
+        );
+        return;
+      }
       const compressed = await compressImageForCloud(file);
       const ok = await onUpdateImage(record.id, which, compressed);
       if (ok !== false) {
@@ -207,7 +218,7 @@ export function RecordDetailDrawer({
         {/* Header */}
         <div className="bg-[#006233] text-white px-6 py-4 flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#006233] font-semibold mb-1 tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-200 font-semibold mb-1 tabular-nums">
               <span>{record.code}</span>
               <button
                 type="button"
@@ -248,6 +259,45 @@ export function RecordDetailDrawer({
             </div>
             <SlaText hours={elapsed} status={record.status} showMeter />
           </div>
+
+          {/* Pending Initial Review Action Card */}
+          {record.status === 'pending_review' && (
+            <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 space-y-3">
+              <div className="flex items-start gap-2 text-xs text-amber-950 leading-relaxed">
+                <ShieldAlert className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-extrabold text-amber-900">
+                    بلاغ قيد المراجعة الأولية (غير معتمد رسمياً بعد)
+                  </div>
+                  <p className="mt-0.5">
+                    يُرجى التحقق من مطابقة الوصف والموقع والصورة قبل اعتماد هذا البلاغ ضمن السجلات الرسمية.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onUpdateStatus(record.id, 'new')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  اعتماد كبلاغ رسمي
+                </button>
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onRejectPending ? onRejectPending(record) : onDelete(record.id)
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-red-200 hover:bg-red-50 text-[#DC2626] text-xs font-bold cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    رفض وحذف
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Direct Status Action Controls */}
           <div className="bg-[#EDF2EF] border border-[#D7E2DC] rounded-xl p-4">
@@ -506,7 +556,7 @@ export function RecordDetailDrawer({
                     onClick={handleSaveDetails}
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#004B27] hover:bg-[#00391D] text-white text-xs font-bold cursor-pointer"
                   >
-                    <Save className="w-3.5 h-3.5 text-[#006233]" />
+                    <Save className="w-3.5 h-3.5 text-emerald-200" />
                     حفظ التعديلات
                   </button>
                 </div>
@@ -543,7 +593,7 @@ export function RecordDetailDrawer({
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
                   <span>قبل التدخل</span>
                   {!isLockedForUser && (
-                    <label className="inline-flex items-center gap-1 text-[#006233] hover:text-[#006233] cursor-pointer">
+                    <label className="inline-flex items-center gap-1 text-[#006233] hover:text-[#004B27] cursor-pointer">
                       {uploadingSlot === 'before' ? (
                         <Loader2 className="w-3 h-3 animate-spin text-[#006233]" />
                       ) : (
@@ -552,7 +602,7 @@ export function RecordDetailDrawer({
                       {uploadingSlot === 'before' ? 'جاري الرفع...' : 'تحديث'}
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         capture="environment"
                         disabled={uploadingSlot !== null}
                         className="hidden"
@@ -581,7 +631,7 @@ export function RecordDetailDrawer({
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
                   <span>بعد العملية / التدخل</span>
                   {!isLockedForUser && (
-                    <label className="inline-flex items-center gap-1 text-[#006233] hover:text-[#006233] cursor-pointer font-bold">
+                    <label className="inline-flex items-center gap-1 text-[#006233] hover:text-[#004B27] cursor-pointer font-bold">
                       {uploadingSlot === 'after' ? (
                         <Loader2 className="w-3 h-3 animate-spin text-[#006233]" />
                       ) : (
@@ -594,7 +644,7 @@ export function RecordDetailDrawer({
                           : 'إرفاق صورة'}
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         capture="environment"
                         disabled={uploadingSlot !== null}
                         className="hidden"

@@ -41,13 +41,17 @@ import {
   type NavigationSection,
   type PillarCategory,
   type RecordStatus,
+  type RejectedAttemptRecord,
 } from './types/rasd';
 import {
   clearAllLocalRecords,
+  clearLocalRejectedAttempts,
   loadRecords,
+  loadRejectedAttempts,
   mergeImportedRecords,
   resetRecordsToSeed,
   saveRecords,
+  saveRejectedAttempts,
 } from './utils/storage';
 import { getElapsedHours } from './utils/formatters';
 import { useAuth } from './contexts/AuthContext';
@@ -56,9 +60,11 @@ import {
   createCitizenReportInCloud,
   createFieldRecordInCloud,
   deleteFieldRecordInCloud,
+  logRejectedAttemptInCloud,
   saveFieldMediaInCloud,
   subscribeAuditLogs,
   subscribeFieldRecords,
+  subscribeRejectedAttempts,
   updateFieldRecordDetailsInCloud,
   updateFieldRecordStatusInCloud,
 } from './services/firestoreService';
@@ -173,11 +179,15 @@ export default function App() {
   // Local state (used seamlessly when signed out / offline preview)
   const [localRecords, setLocalRecords] = useState<FieldRecord[]>(() => loadRecords());
   const [localAuditLogs, setLocalAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [localRejectedAttempts, setLocalRejectedAttempts] = useState<RejectedAttemptRecord[]>(() =>
+    loadRejectedAttempts()
+  );
   const [photoOverrides, setPhotoOverrides] = useState<PhotoOverrideMap>(() => loadPhotoOverrides());
 
   // Cloud Firestore state (active when authenticated + verified)
   const [cloudRecords, setCloudRecords] = useState<FieldRecord[] | null>(null);
   const [cloudAuditLogs, setCloudAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [cloudRejectedAttempts, setCloudRejectedAttempts] = useState<RejectedAttemptRecord[]>([]);
   const [cloudError, setCloudError] = useState<string | null>(null);
 
   // Portal routing (/report, /track, /admin + #/ hash support) & local preview admin session
@@ -266,10 +276,14 @@ export default function App() {
   const cloudMode = Boolean(authReady && user && isVerified && cloudReadActive);
   const actorName = profile?.displayName || user?.displayName || 'مستخدم المنظومة';
 
-  // Persist local preview records
+  // Persist local preview records & rejected attempts
   useEffect(() => {
     saveRecords(localRecords);
   }, [localRecords]);
+
+  useEffect(() => {
+    saveRejectedAttempts(localRejectedAttempts);
+  }, [localRejectedAttempts]);
 
   useEffect(() => {
     savePhotoOverrides(photoOverrides);
@@ -294,10 +308,11 @@ export default function App() {
     };
   }, []);
 
-  // Audit logs subscription remains strictly gated on verified authenticated staff
+  // Audit logs & rejected attempts subscriptions strictly gated on verified staff/admin
   useEffect(() => {
     if (!cloudMode) {
       setCloudAuditLogs([]);
+      setCloudRejectedAttempts([]);
       return;
     }
 
@@ -308,10 +323,20 @@ export default function App() {
       }
     );
 
+    const unsubRejections = isAdmin
+      ? subscribeRejectedAttempts(
+          (items) => setCloudRejectedAttempts(items),
+          () => {
+            // Non-blocking rejection log warning
+          }
+        )
+      : () => {};
+
     return () => {
       unsubLogs();
+      unsubRejections();
     };
-  }, [cloudMode]);
+  }, [cloudMode, isAdmin]);
 
   // Keyboard Escape handler
   useEffect(() => {
@@ -369,6 +394,23 @@ export default function App() {
   const auditLogs = useMemo(() => {
     return cloudMode ? cloudAuditLogs : localAuditLogs;
   }, [cloudMode, cloudAuditLogs, localAuditLogs]);
+
+  const rejectedAttempts = useMemo(() => {
+    if (cloudMode && isAdmin) {
+      const byId = new Map<string, RejectedAttemptRecord>();
+      for (const a of localRejectedAttempts) byId.set(a.id, a);
+      for (const a of cloudRejectedAttempts) byId.set(a.id, a);
+      return Array.from(byId.values()).sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+    }
+    return localRejectedAttempts;
+  }, [cloudMode, isAdmin, cloudRejectedAttempts, localRejectedAttempts]);
+
+  const pendingReviewCount = useMemo(
+    () => records.filter((r) => r.status === 'pending_review').length,
+    [records]
+  );
 
   const cloudIsEmpty =
     cloudReadActive && cloudRecords !== null && cloudRecords.length === 0 && localOnlyRecords.length === 0;
@@ -452,32 +494,37 @@ export default function App() {
     });
   }, [records, filters]);
 
+  const officialFilteredRecords = useMemo(
+    () => filteredRecords.filter((r) => r.status !== 'pending_review'),
+    [filteredRecords]
+  );
+
   const selectedRecord = useMemo(
     () => records.find((r) => r.id === selectedRecordId) || null,
     [records, selectedRecordId]
   );
 
-  // Executive stats for print report
+  // Executive stats for print report (excludes pending_review until verified by supervisor)
   const printStats = useMemo(() => {
-    const total = filteredRecords.length;
-    const lighting = filteredRecords.filter((r) => r.category === 'lighting');
+    const total = officialFilteredRecords.length;
+    const lighting = officialFilteredRecords.filter((r) => r.category === 'lighting');
     const lightingCompleted = lighting.filter((r) => r.status === 'completed').length;
     const lightingCoverage =
       lighting.length === 0
         ? 0
         : Math.min(99, Math.round(78 + (lightingCompleted / lighting.length) * 20));
-    const openBlackspots = filteredRecords.filter(
+    const openBlackspots = officialFilteredRecords.filter(
       (r) => r.category === 'cleanliness' && r.status !== 'completed'
     ).length;
-    const aff = filteredRecords.filter((r) => r.category === 'afforestation');
+    const aff = officialFilteredRecords.filter((r) => r.category === 'afforestation');
     const totalPlanted = aff.reduce((acc, r) => acc + (r.plantedCount ?? 0), 0);
     const totalSurviving = aff.reduce((acc, r) => acc + (r.survivingCount ?? 0), 0);
     const survivalRate =
       totalPlanted > 0 ? Math.round((totalSurviving / totalPlanted) * 100) : 0;
-    const delayed48 = filteredRecords.filter(
+    const delayed48 = officialFilteredRecords.filter(
       (r) => r.status !== 'completed' && getElapsedHours(r.reportedAt) >= 48
     ).length;
-    const completed = filteredRecords.filter((r) => r.status === 'completed').length;
+    const completed = officialFilteredRecords.filter((r) => r.status === 'completed').length;
     return {
       total,
       lightingCoverage,
@@ -487,10 +534,10 @@ export default function App() {
       delayed48,
       completed,
     };
-  }, [filteredRecords]);
+  }, [officialFilteredRecords]);
 
   const printPriorities = useMemo(() => {
-    return filteredRecords
+    return officialFilteredRecords
       .filter((r) => r.status !== 'completed')
       .sort((a, b) => {
         const score = (r: FieldRecord) =>
@@ -499,7 +546,7 @@ export default function App() {
         return score(b) - score(a);
       })
       .slice(0, 3);
-  }, [filteredRecords]);
+  }, [officialFilteredRecords]);
 
   const appendLocalAudit = (
     action: AuditActionType,
@@ -570,7 +617,11 @@ export default function App() {
             neighborhood: 'الكل',
           }));
         }
-        showToast(`تم إرسال البلاغ ${newRecord.code} وحفظه في قاعدة البيانات المركزية`);
+        showToast(
+          newRecord.status === 'pending_review'
+            ? `تم حفظ البلاغ ${newRecord.code} بحالة "بانتظار المراجعة الأولية"`
+            : `تم إرسال البلاغ ${newRecord.code} وحفظه في قاعدة البيانات المركزية`
+        );
         return { savedToCloud: true };
       } catch {
         // Graceful fallback to local storage so citizen report is never lost
@@ -597,8 +648,29 @@ export default function App() {
         neighborhood: 'الكل',
       }));
     }
-    showToast(`تم تسجيل الرصد ${newRecord.code} محلياً`);
+    showToast(
+      newRecord.status === 'pending_review'
+        ? `تم تسجيل البلاغ ${newRecord.code} محلياً بانتظار المراجعة الأولية`
+        : `تم تسجيل الرصد ${newRecord.code} محلياً`
+    );
     return { savedToCloud: false };
+  };
+
+  const handleLogRejection = async (attempt: RejectedAttemptRecord) => {
+    setLocalRejectedAttempts((prev) => [attempt, ...prev].slice(0, 200));
+    if (cloudReadActive) {
+      try {
+        await logRejectedAttemptInCloud(attempt);
+      } catch {
+        // Non-blocking cloud telemetry fallback to local log
+      }
+    }
+  };
+
+  const handleClearLocalRejections = () => {
+    clearLocalRejectedAttempts();
+    setLocalRejectedAttempts([]);
+    showToast('تم مسح سجل المحاولات المرفوضة المحلي');
   };
 
   const isRecordInCloud = (id: string) =>
@@ -810,6 +882,26 @@ export default function App() {
     showToast('تم حذف السجل الميداني');
   };
 
+  const handleApprovePending = (id: string) => {
+    void handleUpdateStatus(id, 'new');
+  };
+
+  const handleRejectPending = async (rec: FieldRecord) => {
+    await handleLogRejection({
+      id: `rej_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      reasonCode: 'admin_manual_reject',
+      reasonLabel: 'مرفوض بعد المراجعة اليدوية للمشرف',
+      category: rec.category,
+      municipality: rec.municipality,
+      neighborhood: rec.neighborhood,
+      source: 'admin',
+      hadImage: Boolean(rec.beforeImage || rec.hasBeforeImage),
+      visibility: 'wilaya',
+      createdAt: new Date().toISOString(),
+    });
+    await handleDeleteRecord(rec.id);
+  };
+
   const handleClearAllData = async () => {
     if (cloudMode && user) {
       if (!isAdmin) {
@@ -933,7 +1025,12 @@ export default function App() {
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate flex-1 text-right">{item.label}</span>
+              {item.id === 'reports' && pendingReviewCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[#00391D] text-[10px] font-extrabold tabular-nums">
+                  {pendingReviewCount}
+                </span>
+              )}
             </button>
           );
         })}
@@ -994,7 +1091,7 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <CloudOff className="w-3.5 h-3.5 text-[#006233]" />
+                  <CloudOff className="w-3.5 h-3.5 text-amber-300" />
                   وضع المعاينة المحلي
                 </>
               )}
@@ -1021,6 +1118,7 @@ export default function App() {
           records={records}
           onSwitchMode={(m) => navigatePortal(m)}
           onSubmitReport={handleAddRecord}
+          onLogRejection={handleLogRejection}
           isDark={isDark}
           onToggleTheme={toggleTheme}
           initialTrackCode={routeState.code}
@@ -1039,7 +1137,7 @@ export default function App() {
             {toastMsg.kind === 'err' ? (
               <AlertCircle className="w-4 h-4 text-red-300 shrink-0" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-[#006233] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
             )}
             <span>{toastMsg.text}</span>
           </div>
@@ -1287,9 +1385,9 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#004B27] hover:bg-[#00391D] text-[#FFFFFF] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
               >
                 {authBusy ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#006233]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-200" />
                 ) : (
-                  <LogIn className="w-3.5 h-3.5 text-[#006233]" />
+                  <LogIn className="w-3.5 h-3.5 text-emerald-200" />
                 )}
                 دخول سحابي (Google) لتفعيل المزامنة
               </button>
@@ -1309,9 +1407,9 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#004B27] hover:bg-[#00391D] text-[#FFFFFF] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
               >
                 {syncingLocal ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#006233]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-200" />
                 ) : (
-                  <Upload className="w-3.5 h-3.5 text-[#006233]" />
+                  <Upload className="w-3.5 h-3.5 text-emerald-200" />
                 )}
                 {syncingLocal ? 'جاري الرفع...' : 'رفع البلاغات لقاعدة البيانات'}
               </button>
@@ -1426,8 +1524,8 @@ export default function App() {
                     <span className="hidden sm:inline">تحديث</span>
                   </button>
                   <div className="hidden xl:flex items-center gap-1.5">
-                    <span>السجلات المعروضة:</span>
-                    <strong className="text-[#004B27]">{filteredRecords.length}</strong>
+                    <span>السجلات الرسمية:</span>
+                    <strong className="text-[#004B27]">{officialFilteredRecords.length}</strong>
                   </div>
                 </div>
               </div>
@@ -1438,7 +1536,7 @@ export default function App() {
           <main className={`flex-1 ${presentationMode ? 'p-5 sm:p-6' : 'p-4 sm:p-6'} max-w-[1600px] w-full mx-auto`}>
             {activeSection === 'overview' && (
               <OverviewView
-                records={filteredRecords}
+                records={officialFilteredRecords}
                 selectedMunicipality={filters.municipality}
                 presentationMode={presentationMode}
                 isDark={isDark}
@@ -1449,7 +1547,7 @@ export default function App() {
 
             {activeSection === 'cleanliness' && (
               <CleanlinessView
-                records={filteredRecords}
+                records={officialFilteredRecords}
                 onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
                 onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
                 onOpenAddModal={() => openAddModalFor('cleanliness')}
@@ -1458,7 +1556,7 @@ export default function App() {
 
             {activeSection === 'lighting' && (
               <LightingView
-                records={filteredRecords}
+                records={officialFilteredRecords}
                 onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
                 onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
                 onOpenAddModal={() => openAddModalFor('lighting')}
@@ -1467,7 +1565,7 @@ export default function App() {
 
             {activeSection === 'afforestation' && (
               <AfforestationView
-                records={filteredRecords}
+                records={officialFilteredRecords}
                 onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
                 onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
                 onOpenAddModal={() => openAddModalFor('afforestation')}
@@ -1476,7 +1574,7 @@ export default function App() {
 
             {activeSection === 'map' && (
               <FullMapView
-                records={filteredRecords}
+                records={officialFilteredRecords}
                 selectedMunicipality={filters.municipality}
                 onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
                 onOpenAddModal={() => openAddModalFor('cleanliness')}
@@ -1487,14 +1585,20 @@ export default function App() {
             {activeSection === 'reports' && (
               <AdminReportsView
                 records={records}
+                rejectedAttempts={rejectedAttempts}
                 onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
                 onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
                 onUpdateDetails={(id, updates) => void handleUpdateDetails(id, updates)}
                 onUpdateImage={handleUpdateImage}
                 onImportRecords={handleImportRecords}
+                onApprovePending={handleApprovePending}
+                onRejectPending={(rec) => void handleRejectPending(rec)}
+                onClearLocalRejections={handleClearLocalRejections}
                 onPrintReport={() => window.print()}
                 cloudMode={cloudMode}
+                cloudReadActive={cloudReadActive}
                 isAdmin={isAdmin}
+                currentUserId={user?.uid || null}
               />
             )}
 
@@ -1517,6 +1621,7 @@ export default function App() {
         onUpdateDetails={(id, updates) => void handleUpdateDetails(id, updates)}
         onUpdateImage={handleUpdateImage}
         onDelete={(id) => void handleDeleteRecord(id)}
+        onRejectPending={(rec) => void handleRejectPending(rec)}
         cloudMode={cloudMode}
         cloudReadActive={cloudReadActive}
         isAdmin={isAdmin}
@@ -1529,6 +1634,7 @@ export default function App() {
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
           onAdd={(rec) => void handleAddRecord(rec)}
+          onLogRejection={handleLogRejection}
           existingRecords={records}
           defaultCategory={addModalCategory}
           defaultMunicipality={filters.municipality}
@@ -1551,7 +1657,7 @@ export default function App() {
 
       {/* Printable A4 Executive Report */}
       <PrintableExecutiveReport
-        records={filteredRecords}
+        records={officialFilteredRecords}
         selectedMunicipality={filters.municipality}
         stats={printStats}
         priorities={printPriorities}
@@ -1570,7 +1676,7 @@ export default function App() {
           {toastMsg.kind === 'err' ? (
             <AlertCircle className="w-4 h-4 text-red-300 shrink-0" />
           ) : (
-            <CheckCircle2 className="w-4 h-4 text-[#006233] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
           )}
           <span>{toastMsg.text}</span>
         </div>

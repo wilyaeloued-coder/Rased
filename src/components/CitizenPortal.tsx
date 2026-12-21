@@ -19,6 +19,8 @@ import {
   ClipboardCheck,
   AlertCircle,
   CheckCircle2,
+  ShieldAlert,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import {
@@ -27,13 +29,19 @@ import {
   MUNICIPALITIES,
   MUNICIPALITY_COORDS,
   PRIORITY_LABELS,
+  REJECTION_REASON_TITLES,
   type FieldRecord,
   type MunicipalityName,
   type PillarCategory,
   type PriorityLevel,
+  type RejectedAttemptRecord,
 } from '../types/rasd';
 import { formatArabicDateTime, generateNextCode, getElapsedHours } from '../utils/formatters';
 import { compressImageForCloud } from '../utils/image';
+import {
+  moderateAndVerifySubmission,
+  validateImageFileRules,
+} from '../services/moderationService';
 import {
   getFieldMediaFromCloud,
   getFieldRecordByCodeFromCloud,
@@ -56,6 +64,7 @@ interface CitizenPortalProps {
   records: FieldRecord[];
   onSwitchMode: (mode: 'report' | 'track') => void;
   onSubmitReport: (record: FieldRecord) => Promise<{ savedToCloud: boolean } | void> | void;
+  onLogRejection?: (attempt: RejectedAttemptRecord) => Promise<void> | void;
   isDark: boolean;
   onToggleTheme: () => void;
   initialTrackCode?: string;
@@ -102,6 +111,7 @@ export function CitizenPortal({
   records,
   onSwitchMode,
   onSubmitReport,
+  onLogRejection,
   isDark,
   onToggleTheme,
   initialTrackCode = '',
@@ -119,12 +129,14 @@ export function CitizenPortal({
   const [coords, setCoords] = useState<{ lat: number; lng: number }>(
     MUNICIPALITY_COORDS['الوادي']
   );
+  const [locationConfirmed, setLocationConfirmed] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | undefined>(undefined);
   const [compressing, setCompressing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [submittedRecord, setSubmittedRecord] = useState<FieldRecord | null>(null);
   const [submittedToCloud, setSubmittedToCloud] = useState<boolean>(false);
+  const [manualReviewNotice, setManualReviewNotice] = useState<string>('');
   const [copiedCode, setCopiedCode] = useState(false);
 
   // Track state
@@ -251,21 +263,46 @@ export function CitizenPortal({
       lat: MUNICIPALITY_COORDS[next].lat,
       lng: MUNICIPALITY_COORDS[next].lng,
     });
+    setLocationConfirmed(false);
   };
 
   const handleImagePick = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setFormError('');
     setCompressing(true);
     try {
+      const ruleCheck = await validateImageFileRules(file);
+      if (!ruleCheck.valid) {
+        const code = ruleCheck.reasonCode || 'invalid_image_format';
+        setFormError(
+          ruleCheck.message ||
+            'يُقبل فقط البلاغ الرسمي الخاص بالنفايات أو الإنارة أو التشجير مع صورة مطابقة للموقع.'
+        );
+        if (onLogRejection) {
+          void onLogRejection({
+            id: `rej_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            reasonCode: code,
+            reasonLabel: REJECTION_REASON_TITLES[code],
+            category,
+            municipality,
+            neighborhood: neighborhood || 'غير محدد',
+            source: 'citizen',
+            hadImage: true,
+            visibility: 'wilaya',
+            createdAt: new Date().toISOString(),
+          });
+        }
+        return;
+      }
+
       const compressed = await compressImageForCloud(file);
       setImagePreview(compressed);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'تعذر معالجة الصورة المرفقة.');
     } finally {
       setCompressing(false);
-      e.target.value = '';
     }
   };
 
@@ -292,68 +329,97 @@ export function CitizenPortal({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (title.trim().length < 3) {
-      setFormError('يرجى كتابة وصف مختصر واضح للبلاغ (3 أحرف على الأقل).');
-      return;
-    }
-    if (!municipalityNeighborhoods.includes(neighborhood)) {
-      setFormError('يرجى اختيار حي تابع للبلدية المحددة من بلديات ولاية الوادي.');
-      return;
-    }
-
-    const now = new Date().toISOString();
-    const code = generateNextCode(records, category, municipality);
-    const defaultTeam =
-      category === 'cleanliness'
-        ? `مصلحة النظافة — بلدية ${municipality}`
-        : category === 'lighting'
-          ? `فرقة الإنارة العمومية — بلدية ${municipality}`
-          : `مصلحة المساحات الخضراء — بلدية ${municipality}`;
-
-    const newRecord: FieldRecord = {
-      id: `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      code,
-      category,
-      title: title.trim(),
-      municipality,
-      neighborhood: neighborhood.trim(),
-      street: street.trim() || `${neighborhood.trim()} — بلدية ${municipality}`,
-      lat: coords.lat,
-      lng: coords.lng,
-      status: 'new',
-      priority,
-      assignedTeam: defaultTeam,
-      reportedAt: now,
-      updatedAt: now,
-      notes: notes.trim() || 'بلاغ مرسل عبر بوابة المواطن والمراقب الميداني — رصد الوادي.',
-      beforeImage: imagePreview,
-      ...(category === 'cleanliness' && { cleanlinessType: 'نقطة سوداء' as const }),
-      ...(category === 'lighting' && {
-        lightingFaultType: 'مصباح تالف' as const,
-        lightingAxis: 'الأحياء السكنية' as const,
-        affectedPolesCount: 1,
-      }),
-      ...(category === 'afforestation' && {
-        treeSpecies: 'أشجار ظل ونخيل',
-        plantedCount: 1,
-        survivingCount: 1,
-        needsMaintenance: true,
-        maintenanceReason: 'بلاغ صيانة أو سقي عبر بوابة المواطن',
-      }),
-    };
-
     setSubmitting(true);
+
     try {
+      const moderation = await moderateAndVerifySubmission({
+        input: {
+          category,
+          municipality,
+          neighborhood,
+          street,
+          title,
+          notes,
+          lat: coords.lat,
+          lng: coords.lng,
+          locationConfirmed,
+        },
+        imageDataUrl: imagePreview,
+        source: 'citizen',
+        onRecordRejected: onLogRejection,
+      });
+
+      if (!moderation.allowed) {
+        // Strictly preserve all form fields so the user can easily fix text or swap photo
+        setFormError(
+          moderation.rejection?.message ||
+            'يُقبل فقط البلاغ الرسمي الخاص بالنفايات أو الإنارة أو التشجير مع صورة مطابقة للموقع.'
+        );
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const code = generateNextCode(records, category, municipality);
+      const defaultTeam =
+        category === 'cleanliness'
+          ? `مصلحة النظافة — بلدية ${municipality}`
+          : category === 'lighting'
+            ? `فرقة الإنارة العمومية — بلدية ${municipality}`
+            : `مصلحة المساحات الخضراء — بلدية ${municipality}`;
+
+      const newRecord: FieldRecord = {
+        id: `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        code,
+        category,
+        title: title.trim(),
+        municipality,
+        neighborhood: neighborhood.trim(),
+        street: street.trim(),
+        lat: coords.lat,
+        lng: coords.lng,
+        status: moderation.assignedStatus,
+        priority,
+        assignedTeam: defaultTeam,
+        reportedAt: now,
+        updatedAt: now,
+        notes:
+          notes.trim() ||
+          (moderation.assignedStatus === 'pending_review'
+            ? 'بلاغ مواطن بانتظار المراجعة الأولية والتأكيد من المشرف.'
+            : 'بلاغ مرسل عبر بوابة المواطن — تم التحقق منه ميدانياً.'),
+        beforeImage: imagePreview,
+        ...(category === 'cleanliness' && { cleanlinessType: 'نقطة سوداء' as const }),
+        ...(category === 'lighting' && {
+          lightingFaultType: 'مصباح تالف' as const,
+          lightingAxis: 'الأحياء السكنية' as const,
+          affectedPolesCount: 1,
+        }),
+        ...(category === 'afforestation' && {
+          treeSpecies: 'أشجار ظل ونخيل',
+          plantedCount: 1,
+          survivingCount: 1,
+          needsMaintenance: true,
+          maintenanceReason: 'بلاغ صيانة أو سقي عبر بوابة المواطن',
+        }),
+      };
+
       const result = await onSubmitReport(newRecord);
       setSubmittedToCloud(Boolean(result?.savedToCloud));
+      setManualReviewNotice(
+        moderation.requiresManualReviewNotice
+          ? moderation.manualReviewReason ||
+              'تم تسجيل البلاغ بحالة «بانتظار المراجعة الأولية» ولن يُعتمد كرسمي إلا بعد تأكيد المشرف.'
+          : ''
+      );
       setSubmittedRecord(newRecord);
       setTrackInput(code);
       setTrackedCode(code);
-      // Reset fields for next report
+      // Reset fields ONLY on successful acceptance
       setTitle('');
       setNotes('');
       setStreet('');
       setImagePreview(undefined);
+      setLocationConfirmed(false);
     } catch {
       setFormError('تعذر إرسال البلاغ حالياً. يرجى المحاولة مرة أخرى.');
     } finally {
@@ -471,17 +537,35 @@ export function CitizenPortal({
           submittedRecord ? (
             /* Confirmation Card with Unique Tracking Number */
             <div className="bg-white border border-[#D7E2DC] rounded-2xl shadow-lg p-6 sm:p-8 text-center space-y-5">
-              <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#16A34A] flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-9 h-9" />
+              <div
+                className={`w-16 h-16 rounded-2xl border flex items-center justify-center mx-auto ${
+                  submittedRecord.status === 'pending_review'
+                    ? 'bg-amber-50 border-amber-200 text-[#D97706]'
+                    : 'bg-emerald-50 border-emerald-200 text-[#16A34A]'
+                }`}
+              >
+                {submittedRecord.status === 'pending_review' ? (
+                  <ShieldAlert className="w-9 h-9" />
+                ) : (
+                  <CheckCircle2 className="w-9 h-9" />
+                )}
               </div>
 
               <div className="space-y-1.5">
                 <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#004B27]">
-                  تم استلام بلاغك بنجاح
+                  {submittedRecord.status === 'pending_review'
+                    ? 'تم تسجيل البلاغ «بانتظار المراجعة الأولية»'
+                    : 'تم استلام واعتماد بلاغك بنجاح'}
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
                   احتفظ برقم التتبع التالي لمتابعة حالة المعالجة وتوجيهات الفرقة الميدانية ببلدية {submittedRecord.municipality}.
                 </p>
+                {manualReviewNotice && (
+                  <div className="max-w-lg mx-auto bg-amber-50 border border-amber-300 text-amber-900 rounded-xl px-4 py-2.5 text-xs font-bold leading-relaxed text-right flex items-start gap-2 mt-2">
+                    <ShieldAlert className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+                    <span>{manualReviewNotice}</span>
+                  </div>
+                )}
                 <p className="text-[11px] font-semibold text-[#006233]">
                   {submittedToCloud
                     ? 'تم حفظ البلاغ في قاعدة البيانات المركزية ويمكن تتبعه من أي جهاز.'
@@ -556,17 +640,30 @@ export function CitizenPortal({
               </div>
 
               <div className="p-5 sm:p-6 space-y-6">
+                <div className="bg-[#EDF2EF] border border-[#D7E2DC] rounded-xl px-4 py-3 text-xs text-[#004B27] flex items-start gap-2.5">
+                  <ShieldCheck className="w-4 h-4 text-[#006233] shrink-0 mt-0.5" />
+                  <p className="leading-relaxed">
+                    <strong>ضوابط النشر الرسمي:</strong> يُقبل فقط البلاغ الجاد المرتبط بمشاكل النفايات، الإنارة العمومية، أو التشجير داخل ولاية الوادي مع موقع جغرافي محدّد على الخريطة وصورة ميدانية مطابقة.
+                  </p>
+                </div>
+
                 {formError && (
-                  <div className="bg-red-50 border border-red-200 text-[#DC2626] rounded-xl px-4 py-3 text-xs font-bold flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{formError}</span>
+                  <div
+                    role="alert"
+                    className="bg-red-50 border-2 border-red-300 text-[#DC2626] rounded-xl px-4 py-3 text-xs font-bold flex items-start gap-2.5"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <div>تعذر قبول البلاغ:</div>
+                      <div className="font-semibold leading-relaxed">{formError}</div>
+                    </div>
                   </div>
                 )}
 
                 {/* 1. Category Icon Cards */}
                 <div className="space-y-2.5">
                   <label className="block text-sm font-bold text-[#004B27]">
-                    1. اختر نوع البلاغ
+                    1. اختر نوع البلاغ *
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {CATEGORY_CARDS.map((card) => {
@@ -604,15 +701,31 @@ export function CitizenPortal({
 
                 {/* 2. Map Location Picker + GPS */}
                 <div className="space-y-3">
-                  <label className="block text-sm font-bold text-[#004B27]">
-                    2. حدد الموقع على الخريطة أو عبر GPS
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block text-sm font-bold text-[#004B27]">
+                      2. حدد الموقع على الخريطة أو عبر GPS *
+                    </label>
+                    <span
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                        locationConfirmed
+                          ? 'bg-emerald-50 border-emerald-200 text-[#15803D]'
+                          : 'bg-amber-50 border-amber-200 text-[#B45309]'
+                      }`}
+                    >
+                      {locationConfirmed
+                        ? `تم تأكيد الموقع (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
+                        : 'انقر على الخريطة أو زر GPS لتأكيد الموقع'}
+                    </span>
+                  </div>
                   <InteractiveMap
                     records={[]}
                     selectedMunicipality={municipality}
                     pickerMode
                     pickedCoords={coords}
-                    onPickCoords={setCoords}
+                    onPickCoords={(next) => {
+                      setCoords(next);
+                      setLocationConfirmed(true);
+                    }}
                     showLayerControls={false}
                     showGpsButton
                     heightClass="h-[260px] sm:h-[300px]"
@@ -659,7 +772,7 @@ export function CitizenPortal({
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        الشارع أو المعلم القريب
+                        الشارع أو المعلم القريب *
                       </label>
                       <input
                         type="text"
@@ -667,6 +780,7 @@ export function CitizenPortal({
                         onChange={(e) => setStreet(e.target.value)}
                         placeholder="مثال: قرب المسجد أو المدرسة"
                         className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#006233]/40"
+                        required
                       />
                     </div>
                   </div>
@@ -675,7 +789,7 @@ export function CitizenPortal({
                 {/* 3. Details & Priority */}
                 <div className="space-y-3">
                   <label className="block text-sm font-bold text-[#004B27]">
-                    3. وصف البلاغ ودرجة الاستعجال
+                    3. وصف البلاغ ودرجة الاستعجال *
                   </label>
                   <input
                     type="text"
@@ -724,11 +838,14 @@ export function CitizenPortal({
                   </div>
                 </div>
 
-                {/* 4. Photo Upload (Camera + Compression) */}
+                {/* 4. Photo Upload (Camera + Compression + Strict Format) */}
                 <div className="space-y-2.5">
                   <label className="block text-sm font-bold text-[#004B27]">
-                    4. إرفاق صورة (اختياري — تُضغط تلقائياً لتسريع الإرسال)
+                    4. إرفاق صورة ميدانية للموقع (JPG / PNG / WEBP)
                   </label>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    تُقبل الصور الميدانية الحقيقية فقط (نفايات، إنارة عمومية، أو تشجير). تُرفض لقطات الشاشة، الصور الشخصية/السيلفي، الميمز، الشعارات والإعلانات. وفي حال عدم توفر الفحص الآلي، يدخل البلاغ للمراجعة الأولية من المشرف.
+                  </p>
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-dashed border-[#006233]/60 bg-[#EDF2EF] hover:bg-[#D7E2DC] text-xs font-bold text-[#004B27] cursor-pointer transition-colors">
                       {compressing ? (
@@ -737,13 +854,13 @@ export function CitizenPortal({
                         <Camera className="w-4 h-4 text-[#006233]" />
                       )}
                       {compressing
-                        ? 'جاري ضغط الصورة...'
+                        ? 'جاري فحص وضغط الصورة...'
                         : imagePreview
                           ? 'تغيير الصورة'
                           : 'التقاط صورة بالكاميرا أو اختيار ملف'}
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         capture="environment"
                         className="hidden"
                         onChange={(e) => void handleImagePick(e)}
@@ -778,11 +895,11 @@ export function CitizenPortal({
                     className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-[#004B27] hover:bg-[#00391D] text-white text-sm font-extrabold shadow-md cursor-pointer disabled:opacity-60 transition-colors"
                   >
                     {submitting ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-[#006233]" />
+                      <Loader2 className="w-4 h-4 animate-spin text-emerald-200" />
                     ) : (
-                      <Send className="w-4 h-4 text-[#006233]" />
+                      <Send className="w-4 h-4 text-emerald-200" />
                     )}
-                    إرسال البلاغ وإصدار رقم التتبع
+                    {submitting ? 'جاري التحقق من البلاغ والصورة...' : 'إرسال البلاغ وإصدار رقم التتبع'}
                   </button>
                 </div>
               </div>
@@ -874,7 +991,7 @@ export function CitizenPortal({
                 <div className="bg-[#004B27] text-white px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-extrabold text-[#006233]">
+                      <span className="font-mono text-sm font-extrabold text-emerald-200">
                         {trackedRecord.code}
                       </span>
                       <button
@@ -896,6 +1013,20 @@ export function CitizenPortal({
                 </div>
 
                 <div className="p-5 sm:p-6 space-y-5">
+                  {trackedRecord.status === 'pending_review' && (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 flex items-start gap-2.5 leading-relaxed">
+                      <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-extrabold text-amber-900">
+                          هذا البلاغ بانتظار المراجعة الأولية
+                        </div>
+                        <p className="mt-0.5">
+                          نظراً لعدم اكتمال الفحص الآلي للصورة، يظل هذا البلاغ قيد المراجعة من المشرف ولا يُعتمد كبلاغ رسمي إلا بعد تأكيد مطابقته للشروط.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Lifecycle Progress */}
                   <div className="bg-[#EDF2EF] border border-[#D7E2DC] rounded-xl p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

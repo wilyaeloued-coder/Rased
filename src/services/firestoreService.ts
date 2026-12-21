@@ -21,12 +21,18 @@ import type {
   AuditActionType,
   AuditLogEntry,
   FieldRecord,
+  PillarCategory,
   RecordStatus,
+  RejectedAttemptRecord,
+  RejectionReasonCode,
+  ModerationSource,
+  MunicipalityName,
 } from '../types/rasd';
 import { STATUS_LABELS } from '../types/rasd';
 
 const RECORDS_COL = 'field_records';
 const AUDIT_COL = 'audit_logs';
+const REJECTIONS_COL = 'moderation_rejections';
 
 function sanitizeId(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
@@ -308,7 +314,7 @@ export async function createFieldRecordInCloud(
 
 /**
  * Public citizen submission (no Google login required).
- * Enforces ownerId = 'citizen', status = 'new', and never writes afterImage or audit_logs.
+ * Enforces ownerId = 'citizen', status in ['new', 'pending_review'], and never writes afterImage or audit_logs.
  */
 export async function createCitizenReportInCloud(
   record: FieldRecord,
@@ -318,10 +324,12 @@ export async function createCitizenReportInCloud(
     record.id || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
   );
   const validMedia = isValidCloudMediaDataUrl(beforeDataUrl) ? beforeDataUrl : undefined;
+  const citizenStatus: RecordStatus =
+    record.status === 'pending_review' ? 'pending_review' : 'new';
   try {
     const citizenRecord: FieldRecord = {
       ...record,
-      status: 'new',
+      status: citizenStatus,
       afterImage: undefined,
       hasAfterImage: undefined,
       hasBeforeImage: validMedia ? true : undefined,
@@ -602,4 +610,63 @@ export async function seedInitialRecordsToFirestore(
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, RECORDS_COL);
   }
+}
+
+export async function logRejectedAttemptInCloud(
+  attempt: RejectedAttemptRecord
+): Promise<void> {
+  const docId = sanitizeId(
+    attempt.id || `rej_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+  );
+  await setDoc(doc(db, REJECTIONS_COL, docId), {
+    reasonCode: attempt.reasonCode,
+    reasonLabel: clampStr(attempt.reasonLabel, 2, 180, 'محاولة مرفوضة بموجب شروط القبول'),
+    category: attempt.category,
+    municipality: attempt.municipality,
+    neighborhood: clampStr(attempt.neighborhood, 2, 80, 'وسط المدينة'),
+    source: attempt.source,
+    hadImage: Boolean(attempt.hadImage),
+    visibility: 'wilaya',
+    createdAt: serverTimestamp(),
+  });
+}
+
+export function subscribeRejectedAttempts(
+  onData: (items: RejectedAttemptRecord[]) => void,
+  onError: (err: Error) => void
+): () => void {
+  const q = query(
+    collection(db, REJECTIONS_COL),
+    where('visibility', '==', 'wilaya'),
+    limit(100)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: RejectedAttemptRecord[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          reasonCode: data.reasonCode as RejectionReasonCode,
+          reasonLabel: String(data.reasonLabel || ''),
+          category: data.category as PillarCategory,
+          municipality: data.municipality as MunicipalityName,
+          neighborhood: String(data.neighborhood || ''),
+          source: (data.source === 'admin' ? 'admin' : 'citizen') as ModerationSource,
+          hadImage: Boolean(data.hadImage),
+          visibility: 'wilaya',
+          createdAt: tsToIso(data.createdAt),
+        };
+      });
+      items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, REJECTIONS_COL);
+      } catch (wrapped) {
+        onError(wrapped as Error);
+      }
+    }
+  );
 }

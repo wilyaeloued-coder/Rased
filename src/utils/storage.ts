@@ -1,8 +1,36 @@
-import type { FieldRecord } from '../types/rasd';
+import type { FieldRecord, RejectedAttemptRecord } from '../types/rasd';
 import { SEED_RECORDS } from '../data/seedData';
 
 const LEGACY_STORAGE_KEY = 'rasd_eloued_records_v1';
 const STORAGE_KEY = 'rasd_eloued_records_v2';
+const REJECTIONS_STORAGE_KEY = 'rasd_eloued_moderation_rejections_v1';
+
+export function loadRejectedAttempts(): RejectedAttemptRecord[] {
+  try {
+    const raw = localStorage.getItem(REJECTIONS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as RejectedAttemptRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveRejectedAttempts(items: RejectedAttemptRecord[]): void {
+  try {
+    localStorage.setItem(REJECTIONS_STORAGE_KEY, JSON.stringify(items.slice(0, 150)));
+  } catch {
+    // ignore storage quota failure
+  }
+}
+
+export function clearLocalRejectedAttempts(): void {
+  try {
+    localStorage.removeItem(REJECTIONS_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export function loadRecords(): FieldRecord[] {
   try {
@@ -170,7 +198,7 @@ export function validateImportedRecords(data: unknown): FieldRecord[] | null {
   if (!rawList || rawList.length === 0) return null;
 
   const validCategories = new Set(['cleanliness', 'lighting', 'afforestation']);
-  const validStatuses = new Set(['new', 'in_progress', 'completed']);
+  const validStatuses = new Set(['pending_review', 'new', 'in_progress', 'completed']);
 
   const sanitized: FieldRecord[] = [];
   for (const item of rawList) {

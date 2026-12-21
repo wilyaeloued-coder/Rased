@@ -147,7 +147,7 @@ service cloud.firestore {
         data.street is string && data.street.size() >= 2 && data.street.size() <= 200 &&
         data.lat is number && data.lat >= 20 && data.lat <= 38 &&
         data.lng is number && data.lng >= -2 && data.lng <= 12 &&
-        data.status in ['new', 'in_progress', 'completed'] &&
+        data.status in ['pending_review', 'new', 'in_progress', 'completed'] &&
         data.priority in ['urgent', 'medium', 'normal'] &&
         data.assignedTeam is string && data.assignedTeam.size() >= 2 && data.assignedTeam.size() <= 140 &&
         data.reportedAt is string && data.reportedAt.size() >= 10 && data.reportedAt.size() <= 40 &&
@@ -200,6 +200,51 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidRejectedAttempt(data) {
+      let requiredKeys = [
+        'reasonCode',
+        'reasonLabel',
+        'category',
+        'municipality',
+        'neighborhood',
+        'source',
+        'hadImage',
+        'visibility',
+        'createdAt'
+      ];
+      return data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(requiredKeys) &&
+        data.reasonCode in [
+          'missing_category',
+          'missing_location_pin',
+          'out_of_wilaya_bounds',
+          'missing_street',
+          'invalid_neighborhood',
+          'empty_or_test_text',
+          'gibberish_repeated_text',
+          'profanity_or_abuse',
+          'off_topic_content',
+          'missing_domain_relevance',
+          'category_mismatch',
+          'invalid_image_format',
+          'image_too_large_or_small',
+          'image_screenshot_or_meme',
+          'image_selfie_or_face',
+          'image_ad_or_logo',
+          'image_nsfw_or_violent',
+          'image_off_topic',
+          'admin_manual_reject'
+        ] &&
+        data.reasonLabel is string && data.reasonLabel.size() >= 2 && data.reasonLabel.size() <= 180 &&
+        data.category in ['cleanliness', 'lighting', 'afforestation'] &&
+        isElOuedMunicipality(data.municipality) &&
+        data.neighborhood is string && data.neighborhood.size() >= 2 && data.neighborhood.size() <= 80 &&
+        data.source in ['citizen', 'admin'] &&
+        data.hadImage is bool &&
+        data.visibility == 'wilaya' &&
+        data.createdAt is timestamp;
+    }
+
     // Operational wilaya field records (no PII stored here; public citizen submit & tracking enabled)
     match /field_records/{recordId} {
       allow get: if isValidId(recordId) && (isAdmin() || existing().visibility == 'wilaya');
@@ -213,7 +258,7 @@ service cloud.firestore {
           (isVerified() && incoming().ownerId == request.auth.uid) ||
           (
             incoming().ownerId == 'citizen' &&
-            incoming().status == 'new' &&
+            incoming().status in ['new', 'pending_review'] &&
             incoming().visibility == 'wilaya' &&
             (!('hasAfterImage' in incoming()) || incoming().hasAfterImage == false) &&
             !('afterImage' in incoming())
@@ -264,7 +309,7 @@ service cloud.firestore {
             (
               slot == 'before' &&
               get(/databases/$(database)/documents/field_records/$(recordId)).data.ownerId == 'citizen' &&
-              get(/databases/$(database)/documents/field_records/$(recordId)).data.status == 'new' &&
+              get(/databases/$(database)/documents/field_records/$(recordId)).data.status in ['new', 'pending_review'] &&
               get(/databases/$(database)/documents/field_records/$(recordId)).data.hasBeforeImage == true
             )
           );
@@ -332,6 +377,16 @@ service cloud.firestore {
     match /admins/{adminId} {
       allow get: if isVerified() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
       allow list, create, update, delete: if false;
+    }
+
+    // Sanitized moderation rejection logs (never stores profanity or raw offensive text)
+    match /moderation_rejections/{attemptId} {
+      allow get: if isAdmin() && isValidId(attemptId) && existing().visibility == 'wilaya';
+      allow list: if isAdmin() && resource.data.visibility == 'wilaya';
+      allow create: if isValidId(attemptId) &&
+        isValidRejectedAttempt(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
   }
 }

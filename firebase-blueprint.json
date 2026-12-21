@@ -73,8 +73,8 @@
         },
         "status": {
           "type": "string",
-          "enum": ["new", "in_progress", "completed"],
-          "description": "حالة التدخل"
+          "enum": ["pending_review", "new", "in_progress", "completed"],
+          "description": "حالة التدخل أو المراجعة الأولية"
         },
         "priority": {
           "type": "string",
@@ -356,6 +356,104 @@
         }
       },
       "required": ["granted"]
+    },
+    "RejectedAttempt": {
+      "title": "RejectedAttempt",
+      "description": "سجل منقّى للمحاولات المرفوضة (بدون تخزين أي نصوص مسيئة أو بذيئة) للمراجعة والرقابة الإدارية.",
+      "type": "object",
+      "properties": {
+        "reasonCode": {
+          "type": "string",
+          "enum": [
+            "missing_category",
+            "missing_location_pin",
+            "out_of_wilaya_bounds",
+            "missing_street",
+            "invalid_neighborhood",
+            "empty_or_test_text",
+            "gibberish_repeated_text",
+            "profanity_or_abuse",
+            "off_topic_content",
+            "missing_domain_relevance",
+            "category_mismatch",
+            "invalid_image_format",
+            "image_too_large_or_small",
+            "image_screenshot_or_meme",
+            "image_selfie_or_face",
+            "image_ad_or_logo",
+            "image_nsfw_or_violent",
+            "image_off_topic",
+            "admin_manual_reject"
+          ]
+        },
+        "reasonLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180
+        },
+        "category": {
+          "type": "string",
+          "enum": ["cleanliness", "lighting", "afforestation"]
+        },
+        "municipality": {
+          "type": "string",
+          "enum": [
+            "الوادي",
+            "الرباح",
+            "وادي العلندة",
+            "البياضة",
+            "النخلة",
+            "قمار",
+            "كوينين",
+            "الرقيبة",
+            "الحمراية",
+            "تاغزوت",
+            "الدبيلة",
+            "حساني عبد الكريم",
+            "حاسي خليفة",
+            "طالب العربي",
+            "دوار الماء",
+            "سيدي عون",
+            "الطريفاوي",
+            "المقرن",
+            "بني قشة",
+            "ورماس",
+            "العقلة",
+            "أميه ونسة"
+          ]
+        },
+        "neighborhood": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "source": {
+          "type": "string",
+          "enum": ["citizen", "admin"]
+        },
+        "hadImage": {
+          "type": "boolean"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["wilaya"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reasonCode",
+        "reasonLabel",
+        "category",
+        "municipality",
+        "neighborhood",
+        "source",
+        "hadImage",
+        "visibility",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -370,6 +468,10 @@
     "/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "سجل التدقيق الرسمي غير القابل للتعديل أو الحذف."
+    },
+    "/moderation_rejections/{attemptId}": {
+      "schema": { "$ref": "#/entities/RejectedAttempt" },
+      "description": "سجل المحاولات المرفوضة المنقّى للمشرفين فقط (بدون أي ألفاظ مسيئة)."
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },

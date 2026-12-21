@@ -1,8 +1,44 @@
 export type PillarCategory = 'cleanliness' | 'lighting' | 'afforestation';
 
-export type RecordStatus = 'new' | 'in_progress' | 'completed';
+export type RecordStatus = 'pending_review' | 'new' | 'in_progress' | 'completed';
 
 export type PriorityLevel = 'urgent' | 'medium' | 'normal';
+
+export type ModerationSource = 'citizen' | 'admin';
+
+export type RejectionReasonCode =
+  | 'missing_category'
+  | 'missing_location_pin'
+  | 'out_of_wilaya_bounds'
+  | 'missing_street'
+  | 'invalid_neighborhood'
+  | 'empty_or_test_text'
+  | 'gibberish_repeated_text'
+  | 'profanity_or_abuse'
+  | 'off_topic_content'
+  | 'missing_domain_relevance'
+  | 'category_mismatch'
+  | 'invalid_image_format'
+  | 'image_too_large_or_small'
+  | 'image_screenshot_or_meme'
+  | 'image_selfie_or_face'
+  | 'image_ad_or_logo'
+  | 'image_nsfw_or_violent'
+  | 'image_off_topic'
+  | 'admin_manual_reject';
+
+export interface RejectedAttemptRecord {
+  id: string;
+  reasonCode: RejectionReasonCode;
+  reasonLabel: string;
+  category: PillarCategory;
+  municipality: MunicipalityName;
+  neighborhood: string;
+  source: ModerationSource;
+  hadImage: boolean;
+  visibility: 'wilaya';
+  createdAt: string; // ISO string
+}
 
 export type MunicipalityName =
   | 'الوادي'
@@ -366,9 +402,32 @@ export function getNeighborhoodsForMunicipality(municipality: MunicipalityName):
 export const EL_OUED_NEIGHBORHOODS = MUNICIPALITY_NEIGHBORHOODS['الوادي'];
 
 export const STATUS_LABELS: Record<RecordStatus, string> = {
+  pending_review: 'بانتظار المراجعة الأولية',
   new: 'جديد',
   in_progress: 'قيد المعالجة',
   completed: 'مكتمل',
+};
+
+export const REJECTION_REASON_TITLES: Record<RejectionReasonCode, string> = {
+  missing_category: 'عدم تحديد نوع البلاغ',
+  missing_location_pin: 'عدم تأكيد الموقع على الخريطة أو عبر GPS',
+  out_of_wilaya_bounds: 'إحداثيات خارج النطاق الجغرافي لولاية الوادي',
+  missing_street: 'نقص في اسم الشارع أو المعلم القريب',
+  invalid_neighborhood: 'حي غير مطابق للبلدية المختارة',
+  empty_or_test_text: 'نص تجريبي أو فارغ أو تحية فقط',
+  gibberish_repeated_text: 'نص عشوائي أو أحرف مكررة غير مفهومة',
+  profanity_or_abuse: 'ألفاظ غير لائقة / إساءة / تحريض (محجوب)',
+  off_topic_content: 'محتوى خارج الموضوع (سياسة، إعلانات، دردشة)',
+  missing_domain_relevance: 'وصف غير مرتبط بالنظافة أو الإنارة أو التشجير',
+  category_mismatch: 'عدم تطابق الوصف مع نوع البلاغ المختار',
+  invalid_image_format: 'صيغة صورة غير مدعومة',
+  image_too_large_or_small: 'حجم أو أبعاد الصورة غير مطابقة',
+  image_screenshot_or_meme: 'لقطة شاشة أو ميم أو صورة مركبة',
+  image_selfie_or_face: 'صورة شخصية أو سيلفي أو وجوه',
+  image_ad_or_logo: 'شعار أو إعلان تجاري أو منتج',
+  image_nsfw_or_violent: 'محتوى مصوّر غير لائق أو عنيف',
+  image_off_topic: 'صورة غير متعلقة بالميدان البيئي',
+  admin_manual_reject: 'رفض يدوي بعد المراجعة الأولية',
 };
 
 export const PRIORITY_LABELS: Record<PriorityLevel, string> = {
