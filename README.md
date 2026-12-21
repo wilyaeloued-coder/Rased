@@ -15,9 +15,9 @@
 3. تحت **Build and deployment → Source** اختر: **GitHub Actions**.
 4. سيعمل النشر تلقائياً عند كل دفع (`git push`)، ويمكنك أيضاً تشغيله يدوياً من تبويب **Actions → Run workflow**.
 5. **ملاحظة مهمة للمزامنة السحابية وتسجيل الدخول (Google Sign-In):**
-   افتح **Firebase Console → Authentication → Settings → Authorized domains** وأضف نطاق GitHub Pages الخاص بك (مثل: `username.github.io`) حتى يعمل تسجيل الدخول السحابي من الرابط المنشور.
+   افتح **Firebase Console → Authentication → Settings → Authorized domains** وأضف النطاق المخصص **`rased.myeloued.com`** حتى يعمل تسجيل الدخول السحابي من الرابط المنشور.
 
-> **ملاحظة حول الصور التجريبية:** عند النشر ضمن مستودع فرعي على GitHub Pages، تأكد من استخدام روابط نسبية أو استبدال مسارات `/src/assets/images/...` عند تخصيص البيانات الرسمية.
+> **النطاق المخصص:** المشروع مضبوط للنشر على جذر النطاق **`https://rased.myeloued.com/`** (`base: '/'`) مع تضمين ملف `public/CNAME` تلقائياً داخل `dist/`.
 
 ---
 
