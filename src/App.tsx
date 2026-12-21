@@ -854,6 +854,8 @@ export default function App() {
         onBackToPortal={() => navigatePortal('report')}
         authBusy={authBusy}
         authError={authError}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
       />
     );
   }

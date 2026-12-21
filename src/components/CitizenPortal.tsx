@@ -261,7 +261,7 @@ export function CitizenPortal({
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F2EC] text-[#0B1528] flex flex-col pb-20 md:pb-8">
+    <div className="no-print min-h-screen bg-[#F4F2EC] text-[#0B1528] flex flex-col pb-20 md:pb-8">
       {/* Top Heritage Header */}
       <header className="sticky top-0 z-30 bg-[#0B1528] text-white border-b border-[#C8A24A]/30">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">

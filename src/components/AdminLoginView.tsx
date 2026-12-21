@@ -1,5 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { ShieldCheck, LogIn, ArrowRight, AlertCircle, Loader2, KeyRound } from 'lucide-react';
+import {
+  ShieldCheck,
+  LogIn,
+  ArrowRight,
+  AlertCircle,
+  Loader2,
+  KeyRound,
+  Sun,
+  Moon,
+} from 'lucide-react';
 import { ElOuedEmblem } from './ElOuedEmblem';
 
 interface AdminLoginViewProps {
@@ -8,6 +17,8 @@ interface AdminLoginViewProps {
   onBackToPortal: () => void;
   authBusy: boolean;
   authError: string | null;
+  isDark?: boolean;
+  onToggleTheme?: () => void;
 }
 
 export function AdminLoginView({
@@ -16,6 +27,8 @@ export function AdminLoginView({
   onBackToPortal,
   authBusy,
   authError,
+  isDark = false,
+  onToggleTheme,
 }: AdminLoginViewProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -24,20 +37,41 @@ export function AdminLoginView({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    if (username.trim().toLowerCase() === 'admin' && password === 'rased39') {
+    if (username.trim().toLowerCase() === 'admin' && password === 'admin') {
       onLocalLogin();
       return;
     }
-    setError('بيانات الدخول غير صحيحة. للمعاينة المحلية استخدم: admin / rased39');
+    setError('بيانات الدخول غير صحيحة. للمعاينة المحلية استخدم: admin / admin');
   };
 
   return (
     <div
       dir="rtl"
-      className="min-h-screen bg-[#F4F2EC] text-[#0B1528] flex flex-col items-center justify-center p-4"
+      className="no-print min-h-screen bg-[#F4F2EC] text-[#0B1528] flex flex-col items-center justify-center p-4"
     >
       <div className="w-full max-w-md bg-white border border-[#E5DEC9] rounded-2xl shadow-xl overflow-hidden">
-        <div className="bg-[#0B1528] text-white px-6 py-6 text-center space-y-2.5">
+        <div className="relative bg-[#0B1528] text-white px-6 py-6 text-center space-y-2.5">
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold transition-colors cursor-pointer"
+              aria-label={isDark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
+              title={isDark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
+            >
+              {isDark ? (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-[#DFBC68]" />
+                  <span>نهاري</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5 text-[#C8A24A]" />
+                  <span>ليلي</span>
+                </>
+              )}
+            </button>
+          )}
           <div className="flex justify-center">
             <ElOuedEmblem className="w-16 h-16" variant="dark" />
           </div>
@@ -101,7 +135,7 @@ export function AdminLoginView({
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="•••••••"
+                placeholder="•••••"
                 autoComplete="current-password"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-[#FAF9F5] focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/50"
                 required
@@ -118,7 +152,7 @@ export function AdminLoginView({
 
             <div className="bg-[#FAF9F5] border border-[#E5DEC9] rounded-xl px-3.5 py-2.5 text-[11px] text-slate-600 text-center">
               <ShieldCheck className="w-3.5 h-3.5 inline ml-1 text-[#C8A24A]" />
-              بيانات المعاينة المحلية: <strong dir="ltr">admin</strong> · <strong dir="ltr">rased39</strong>
+              بيانات المعاينة المحلية: <strong dir="ltr">admin</strong> · <strong dir="ltr">admin</strong>
               <div className="text-[10px] text-slate-500 mt-0.5">
                 التعديل السحابي الرسمي يتطلب تسجيل الدخول عبر Google.
               </div>
