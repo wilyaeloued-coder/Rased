@@ -18,7 +18,12 @@ export type NavigationSection =
   | 'lighting'
   | 'afforestation'
   | 'map'
+  | 'reports'
   | 'audit';
+
+export type AppPortalRoute = 'report' | 'track' | 'admin';
+
+export type MapColorMode = 'category' | 'status';
 
 export type AuditActionType = 'create' | 'status_update' | 'delete' | 'seed';
 

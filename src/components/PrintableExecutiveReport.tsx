@@ -94,6 +94,61 @@ export function PrintableExecutiveReport({
         </div>
       </div>
 
+      {/* Category & Status Distribution Breakdown */}
+      <div className="grid grid-cols-2 gap-3 mb-5 print-break-inside-avoid">
+        <div className="border border-slate-300 p-2.5 rounded">
+          <div className="text-[10px] font-bold text-[#0B1528] border-b border-slate-200 pb-1 mb-1.5">
+            توزيع البلاغات حسب النوع
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center text-[10px] tabular-nums">
+            <div>
+              <div className="text-slate-600">النظافة</div>
+              <div className="font-display text-sm font-extrabold text-[#DC2626]">
+                {records.filter((r) => r.category === 'cleanliness').length}
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-600">الإنارة</div>
+              <div className="font-display text-sm font-extrabold text-[#D97706]">
+                {records.filter((r) => r.category === 'lighting').length}
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-600">التشجير</div>
+              <div className="font-display text-sm font-extrabold text-[#16A34A]">
+                {records.filter((r) => r.category === 'afforestation').length}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="border border-slate-300 p-2.5 rounded">
+          <div className="text-[10px] font-bold text-[#0B1528] border-b border-slate-200 pb-1 mb-1.5">
+            توزيع البلاغات حسب الحالة
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center text-[10px] tabular-nums">
+            <div>
+              <div className="text-slate-600">جديد</div>
+              <div className="font-display text-sm font-extrabold text-[#DC2626]">
+                {records.filter((r) => r.status === 'new').length}
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-600">قيد المعالجة</div>
+              <div className="font-display text-sm font-extrabold text-[#D97706]">
+                {records.filter((r) => r.status === 'in_progress').length}
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-600">مكتمل</div>
+              <div className="font-display text-sm font-extrabold text-[#16A34A]">
+                {records.filter((r) => r.status === 'completed').length}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Top 3 Immediate Decisions */}
       <div className="mb-5 print-break-inside-avoid">
         <h2 className="font-display text-sm font-bold border-b border-slate-300 pb-1 mb-2.5">

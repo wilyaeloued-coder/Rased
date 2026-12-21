@@ -17,7 +17,7 @@ import {
   ArrowUpLeft,
   Maximize2,
 } from 'lucide-react';
-import type { FieldRecord, MunicipalityName, PillarCategory } from '../types/rasd';
+import type { FieldRecord, MapColorMode, MunicipalityName, PillarCategory } from '../types/rasd';
 import { getElapsedHours, getSurvivalRate } from '../utils/formatters';
 import { InteractiveMap } from './InteractiveMap';
 import { CategoryIconLabel, SlaText, StatusProgressSteps, StatusText } from './StatusIndicator';
@@ -40,6 +40,7 @@ export function OverviewView({
   onOpenFullMap,
 }: OverviewViewProps) {
   const [mapFilter, setMapFilter] = useState<'all' | PillarCategory>('all');
+  const [mapColorMode, setMapColorMode] = useState<MapColorMode>('category');
 
   const stats = useMemo(() => {
     const total = records.length;
@@ -74,6 +75,18 @@ export function OverviewView({
       (r) => r.status !== 'completed' && getElapsedHours(r.reportedAt) >= 48
     ).length;
 
+    const byCategory = {
+      cleanliness: records.filter((r) => r.category === 'cleanliness').length,
+      lighting: lightingRecords.length,
+      afforestation: afforestationRecords.length,
+    };
+
+    const byStatus = {
+      new: records.filter((r) => r.status === 'new').length,
+      in_progress: records.filter((r) => r.status === 'in_progress').length,
+      completed: records.filter((r) => r.status === 'completed').length,
+    };
+
     return {
       total,
       lightingCoverage,
@@ -82,6 +95,8 @@ export function OverviewView({
       totalSurviving,
       survivalRate,
       delayed48,
+      byCategory,
+      byStatus,
     };
   }, [records]);
 
@@ -261,6 +276,45 @@ export function OverviewView({
             );
           })}
         </div>
+
+        {/* Category & Status Distribution Strip */}
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-bold text-slate-600">توزيع البلاغات حسب النوع</span>
+            <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" />
+                نفايات: <strong className="font-display">{stats.byCategory.cleanliness}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#D97706]" />
+                إنارة: <strong className="font-display">{stats.byCategory.lighting}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A]" />
+                تشجير: <strong className="font-display">{stats.byCategory.afforestation}</strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-bold text-slate-600">توزيع البلاغات حسب الحالة</span>
+            <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" />
+                جديد: <strong className="font-display">{stats.byStatus.new}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#D97706]" />
+                قيد المعالجة: <strong className="font-display">{stats.byStatus.in_progress}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A]" />
+                مكتمل: <strong className="font-display">{stats.byStatus.completed}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Main Executive Split: Map Preview + Immediate Action Priorities */}
@@ -321,6 +375,12 @@ export function OverviewView({
               onSelectRecord={onSelectRecord}
               showLayerControls={false}
               activeLayers={mapLayers}
+              colorMode={mapColorMode}
+              onChangeColorMode={setMapColorMode}
+              showColorToggle
+              showLegend
+              showGpsButton
+              enablePopupDetails
               heightClass={presentationMode ? 'h-[480px]' : 'h-[360px]'}
             />
           </div>

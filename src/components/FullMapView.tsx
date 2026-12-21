@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { Plus, MapPin } from 'lucide-react';
-import type { FieldRecord, MunicipalityName, PillarCategory } from '../types/rasd';
+import type {
+  FieldRecord,
+  MapColorMode,
+  MunicipalityName,
+  PillarCategory,
+} from '../types/rasd';
 import { InteractiveMap } from './InteractiveMap';
 import { getElapsedHours } from '../utils/formatters';
 import { CategoryIconLabel, SlaText, StatusText } from './StatusIndicator';
@@ -25,6 +30,7 @@ export function FullMapView({
     lighting: true,
     afforestation: true,
   });
+  const [colorMode, setColorMode] = useState<MapColorMode>('category');
 
   const handleToggleLayer = (cat: PillarCategory) => {
     setLayers((prev) => ({ ...prev, [cat]: !prev[cat] }));
@@ -40,7 +46,7 @@ export function FullMapView({
             الخريطة الميدانية الشاملة
           </h2>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-            معروض حالياً {visibleRecords.length} مؤشر جغرافي من أصل {records.length} · انقر على أي دبوس لفتح بطاقة التدخل وتحديث الحالة
+            معروض حالياً {visibleRecords.length} مؤشر جغرافي من أصل {records.length} · انقر على أي نقطة لعرض البطاقة المصورة أو فتح التفاصيل
           </p>
         </div>
 
@@ -63,6 +69,12 @@ export function FullMapView({
             onSelectRecord={onSelectRecord}
             activeLayers={layers}
             onToggleLayer={handleToggleLayer}
+            colorMode={colorMode}
+            onChangeColorMode={setColorMode}
+            showColorToggle
+            showLegend
+            showGpsButton
+            enablePopupDetails
             heightClass={presentationMode ? 'h-[72vh] min-h-[540px]' : 'h-[64vh] min-h-[480px]'}
           />
         </div>

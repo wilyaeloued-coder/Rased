@@ -9,10 +9,28 @@ import {
   RefreshCw,
   AlertTriangle,
   Loader2,
+  Navigation,
+  Palette,
 } from 'lucide-react';
-import type { FieldRecord, MunicipalityName, PillarCategory } from '../types/rasd';
-import { MUNICIPALITIES, MUNICIPALITY_COORDS } from '../types/rasd';
-import { getCategoryColor, getElapsedHours } from '../utils/formatters';
+import type {
+  FieldRecord,
+  MapColorMode,
+  MunicipalityName,
+  PillarCategory,
+} from '../types/rasd';
+import {
+  CATEGORY_LABELS,
+  MUNICIPALITIES,
+  MUNICIPALITY_COORDS,
+  STATUS_LABELS,
+} from '../types/rasd';
+import {
+  escapeHtml,
+  getCategoryColor,
+  getElapsedHours,
+  getStatusHexColor,
+  sanitizeDisplayUrl,
+} from '../utils/formatters';
 
 type FreeBaseLayerId = 'osm' | 'satellite';
 
@@ -91,6 +109,13 @@ interface InteractiveMapProps {
   onToggleLayer?: (layer: PillarCategory) => void;
   compact?: boolean;
   allowProviderSwitch?: boolean;
+  colorMode?: MapColorMode;
+  onChangeColorMode?: (mode: MapColorMode) => void;
+  showColorToggle?: boolean;
+  showGpsButton?: boolean;
+  showLegend?: boolean;
+  enablePopupDetails?: boolean;
+  focusZoom?: number;
 }
 
 export function InteractiveMap({
@@ -106,6 +131,13 @@ export function InteractiveMap({
   onToggleLayer,
   compact = false,
   allowProviderSwitch = true,
+  colorMode,
+  onChangeColorMode,
+  showColorToggle = false,
+  showGpsButton = true,
+  showLegend = false,
+  enablePopupDetails = true,
+  focusZoom,
 }: InteractiveMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -113,6 +145,7 @@ export function InteractiveMap({
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const hubsLayerRef = useRef<L.LayerGroup | null>(null);
   const pickerMarkerRef = useRef<L.Marker | null>(null);
+  const gpsMarkerRef = useRef<L.CircleMarker | null>(null);
 
   const [baseLayer, setBaseLayer] = useState<FreeBaseLayerId>(() => {
     try {
@@ -122,16 +155,26 @@ export function InteractiveMap({
       return 'osm';
     }
   });
+  const [internalColorMode, setInternalColorMode] = useState<MapColorMode>('category');
   const [sourceIndex, setSourceIndex] = useState(0);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [tilesLoading, setTilesLoading] = useState(true);
   const [tileError, setTileError] = useState(false);
+
+  const [gpsBusy, setGpsBusy] = useState(false);
+  const [gpsMessage, setGpsMessage] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
 
   const [internalLayers, setInternalLayers] = useState<Record<PillarCategory, boolean>>({
     cleanliness: true,
     lighting: true,
     afforestation: true,
   });
+
+  const activeColorMode = colorMode || internalColorMode;
+  const handleSetColorMode = (mode: MapColorMode) => {
+    if (onChangeColorMode) onChangeColorMode(mode);
+    else setInternalColorMode(mode);
+  };
 
   const layers = activeLayers || internalLayers;
   const handleToggleLayer = (cat: PillarCategory) => {
@@ -162,21 +205,85 @@ export function InteractiveMap({
     mapRef.current?.invalidateSize({ animate: false });
   };
 
+  const showGpsToast = (text: string, kind: 'ok' | 'err') => {
+    setGpsMessage({ text, kind });
+    window.setTimeout(() => {
+      setGpsMessage((prev) => (prev?.text === text ? null : prev));
+    }, 4500);
+  };
+
+  const handleLocateGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      showGpsToast('متصفحك لا يدعم خدمة تحديد الموقع الجغرافي (GPS).', 'err');
+      return;
+    }
+
+    setGpsBusy(true);
+    setGpsMessage(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(5));
+        const lng = Number(pos.coords.longitude.toFixed(5));
+        setGpsBusy(false);
+
+        const map = mapRef.current;
+        if (map) {
+          map.setView([lat, lng], 16, { animate: true });
+          if (gpsMarkerRef.current) {
+            map.removeLayer(gpsMarkerRef.current);
+          }
+          gpsMarkerRef.current = L.circleMarker([lat, lng], {
+            radius: 9,
+            color: '#FFFFFF',
+            weight: 3,
+            fillColor: '#0284C7',
+            fillOpacity: 0.95,
+          })
+            .bindTooltip('موقعك الحالي (GPS)', { direction: 'top' })
+            .addTo(map);
+        }
+
+        if (pickerMode && onPickCoords) {
+          onPickCoords({ lat, lng });
+        }
+        showGpsToast(`تم تحديد موقعك بدقة (${lat}, ${lng})`, 'ok');
+      },
+      (err) => {
+        setGpsBusy(false);
+        let msg = 'تعذر تحديد موقعك الحالي. يرجى المحاولة مجدداً أو التحديد يدوياً على الخريطة.';
+        if (err.code === err.PERMISSION_DENIED) {
+          msg = 'تم رفض إذن الوصول إلى الموقع. يرجى تفعيل صلاحية الموقع في إعدادات المتصفح.';
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          msg = 'إشارة تحديد الموقع (GPS) غير متاحة حالياً. حاول في مكان مفتوح أو حدد يدوياً.';
+        } else if (err.code === err.TIMEOUT) {
+          msg = 'انتهت مهلة تحديد الموقع. تأكد من تفعيل GPS وحاول مرة أخرى.';
+        }
+        showGpsToast(msg, 'err');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+    );
+  };
+
   // Initialize Leaflet map once with ResizeObserver & StrictMode-safe cleanup
   useEffect(() => {
     const el = containerRef.current;
     if (!el || mapRef.current) return;
 
-    // Clear stale Leaflet instance id if remounted unexpectedly
     const containerWithId = el as HTMLDivElement & { _leaflet_id?: number };
     if (containerWithId._leaflet_id) {
       delete containerWithId._leaflet_id;
     }
 
     const initialTarget =
-      selectedMunicipality === 'الكل'
-        ? PROVINCE_CENTER
-        : MUNICIPALITY_COORDS[selectedMunicipality] || MUNICIPALITY_COORDS['الوادي'];
+      pickerMode && pickedCoords && isValidCoord(pickedCoords.lat, pickedCoords.lng)
+        ? { lat: pickedCoords.lat, lng: pickedCoords.lng, zoom: focusZoom ?? 15 }
+        : selectedMunicipality === 'الكل'
+          ? PROVINCE_CENTER
+          : {
+              ...(MUNICIPALITY_COORDS[selectedMunicipality] || MUNICIPALITY_COORDS['الوادي']),
+              zoom: focusZoom ?? (MUNICIPALITY_COORDS[selectedMunicipality]?.zoom || 13),
+            };
 
     const map = L.map(el, {
       center: [initialTarget.lat, initialTarget.lng],
@@ -189,13 +296,12 @@ export function InteractiveMap({
 
     L.control.zoom({ position: 'topleft' }).addTo(map);
 
-    // Municipality hubs layer (clickable quick jump pins on province view)
     const hubsGroup = L.layerGroup().addTo(map);
     MUNICIPALITIES.forEach((mun) => {
       const coord = MUNICIPALITY_COORDS[mun];
       const hubIcon = L.divIcon({
         className: 'municipality-hub-label',
-        html: `<div style="direction:rtl;white-space:nowrap;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:800;color:#0F172A;background:rgba(255,255,255,0.94);border:1.5px solid #C8A24A;padding:2px 8px;border-radius:999px;box-shadow:0 2px 6px rgba(15,23,42,0.18);transform:translate(-50%, 14px);cursor:pointer;">بلدية ${mun}</div>`,
+        html: `<div style="direction:rtl;white-space:nowrap;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:800;color:#0F172A;background:rgba(255,255,255,0.94);border:1.5px solid #C8A24A;padding:2px 8px;border-radius:999px;box-shadow:0 2px 6px rgba(15,23,42,0.18);transform:translate(-50%, 14px);cursor:pointer;">بلدية ${escapeHtml(mun)}</div>`,
         iconSize: [0, 0],
       });
       const hubMarker = L.marker([coord.lat, coord.lng], {
@@ -245,6 +351,7 @@ export function InteractiveMap({
       markersLayerRef.current = null;
       hubsLayerRef.current = null;
       pickerMarkerRef.current = null;
+      gpsMarkerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -290,7 +397,6 @@ export function InteractiveMap({
 
     newTileLayer.on('tileerror', () => {
       errorCount += 1;
-      // If multiple tiles fail with zero successes, automatically try the next mirror
       if (!failoverTriggered && loadedCount === 0 && errorCount >= 3) {
         if (safeIdx + 1 < cfg.sources.length) {
           failoverTriggered = true;
@@ -305,7 +411,6 @@ export function InteractiveMap({
     newTileLayer.addTo(map);
     tileLayerRef.current = newTileLayer;
 
-    // Ensure loading badge never stays stuck forever on slow connections
     const loadingTimer = window.setTimeout(() => {
       setTilesLoading(false);
     }, 6000);
@@ -372,11 +477,11 @@ export function InteractiveMap({
     if (pickedCoords && isValidCoord(pickedCoords.lat, pickedCoords.lng)) {
       const icon = L.divIcon({
         className: 'picker-pin',
-        html: `<div style="width:26px;height:26px;border-radius:999px;background:#0F172A;border:3px solid #C8A24A;box-shadow:0 4px 12px rgba(15,23,42,0.35);display:flex;align-items:center;justify-content:center;">
-          <div style="width:6px;height:6px;border-radius:999px;background:#FFFFFF;"></div>
+        html: `<div style="width:28px;height:28px;border-radius:999px;background:#0B1528;border:3px solid #C8A24A;box-shadow:0 4px 12px rgba(15,23,42,0.38);display:flex;align-items:center;justify-content:center;">
+          <div style="width:7px;height:7px;border-radius:999px;background:#FFFFFF;"></div>
         </div>`,
-        iconSize: [26, 26],
-        iconAnchor: [13, 13],
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
       });
       pickerMarkerRef.current = L.marker([pickedCoords.lat, pickedCoords.lng], {
         icon,
@@ -384,10 +489,15 @@ export function InteractiveMap({
     }
   }, [pickerMode, pickedCoords]);
 
-  // Re-center map when municipality filter changes
+  // Re-center map when municipality filter changes (or single-record tracking view)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || pickerMode) return;
+
+    if (records.length === 1 && focusZoom && isValidCoord(records[0].lat, records[0].lng)) {
+      map.setView([records[0].lat, records[0].lng], focusZoom, { animate: true });
+      return;
+    }
 
     if (selectedMunicipality === 'الكل') {
       map.setView([PROVINCE_CENTER.lat, PROVINCE_CENTER.lng], PROVINCE_CENTER.zoom, {
@@ -395,11 +505,11 @@ export function InteractiveMap({
       });
     } else {
       const target = MUNICIPALITY_COORDS[selectedMunicipality] || MUNICIPALITY_COORDS['الوادي'];
-      map.setView([target.lat, target.lng], target.zoom, { animate: true });
+      map.setView([target.lat, target.lng], focusZoom ?? target.zoom, { animate: true });
     }
-  }, [selectedMunicipality, pickerMode]);
+  }, [selectedMunicipality, pickerMode, focusZoom, records]);
 
-  // Re-render record pins when records or layers change
+  // Re-render record pins with XSS-safe popups and category/status color modes
   useEffect(() => {
     const map = mapRef.current;
     const markersGroup = markersLayerRef.current;
@@ -412,13 +522,18 @@ export function InteractiveMap({
     );
 
     visibleRecords.forEach((rec) => {
-      const baseColor = getCategoryColor(rec.category);
+      const pinColor =
+        activeColorMode === 'status'
+          ? getStatusHexColor(rec.status)
+          : getCategoryColor(rec.category);
       const ringColor =
-        rec.status === 'completed'
-          ? '#16A34A'
-          : rec.priority === 'urgent'
-            ? '#0F172A'
-            : '#FFFFFF';
+        activeColorMode === 'category'
+          ? rec.status === 'completed'
+            ? '#16A34A'
+            : rec.priority === 'urgent'
+              ? '#0B1528'
+              : '#FFFFFF'
+          : '#FFFFFF';
       const elapsed = getElapsedHours(rec.reportedAt);
 
       const categoryGlyph =
@@ -428,11 +543,11 @@ export function InteractiveMap({
             ? '<path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Zm-3 19h6" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"/>'
             : '<path d="M12 22V10m0 0-5-5m5 5 5-5M7 10a5 5 0 0 1 10 0" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"/>';
 
-      const iconSize = rec.priority === 'urgent' && rec.status !== 'completed' ? 34 : 28;
+      const iconSize = rec.priority === 'urgent' && rec.status !== 'completed' ? 34 : 29;
 
       const icon = L.divIcon({
         className: 'rasd-marker-pin',
-        html: `<div style="position:relative;width:${iconSize}px;height:${iconSize}px;border-radius:999px;background:${baseColor};border:2.5px solid ${ringColor};box-shadow:0 4px 10px rgba(15,23,42,0.28);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+        html: `<div style="position:relative;width:${iconSize}px;height:${iconSize}px;border-radius:999px;background:${pinColor};border:2.5px solid ${ringColor};box-shadow:0 4px 10px rgba(15,23,42,0.3);display:flex;align-items:center;justify-content:center;cursor:pointer;">
           <svg width="${iconSize * 0.48}" height="${iconSize * 0.48}" viewBox="0 0 24 24">${categoryGlyph}</svg>
         </div>`,
         iconSize: [iconSize, iconSize],
@@ -441,30 +556,82 @@ export function InteractiveMap({
 
       const marker = L.marker([rec.lat, rec.lng], { icon });
 
-      marker.on('click', () => {
-        if (onSelectRecord && !pickerMode) {
-          onSelectRecord(rec);
-        }
-      });
+      const safeTitle = escapeHtml(rec.title);
+      const safeCode = escapeHtml(rec.code);
+      const safeMun = escapeHtml(rec.municipality);
+      const safeHood = escapeHtml(rec.neighborhood);
+      const safeStreet = escapeHtml(rec.street);
+      const safeNotes = escapeHtml(rec.notes || 'لا توجد ملاحظات مسجلة.');
+      const safeCat = escapeHtml(CATEGORY_LABELS[rec.category]);
+      const safeStatus = escapeHtml(STATUS_LABELS[rec.status]);
+      const statusHex = getStatusHexColor(rec.status);
+      const catHex = getCategoryColor(rec.category);
+      const safeImg = sanitizeDisplayUrl(rec.beforeImage);
+      const btnId = `rasd-popup-btn-${escapeHtml(rec.id)}`;
 
-      const statusText =
-        rec.status === 'completed'
-          ? 'مكتمل'
-          : rec.status === 'in_progress'
-            ? 'قيد المعالجة'
-            : 'جديد';
+      if (enablePopupDetails && !pickerMode) {
+        const popupHtml = `
+          <div style="direction:rtl;text-align:right;font-family:Tajawal,sans-serif;width:236px;max-width:72vw;">
+            ${
+              safeImg
+                ? `<div style="margin:-4px -4px 8px -4px;border-radius:8px;overflow:hidden;height:104px;background:#e2e8f0;">
+                    <img src="${escapeHtml(safeImg)}" alt="${safeTitle}" style="width:100%;height:100%;object-fit:cover;display:block;" />
+                  </div>`
+                : ''
+            }
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+              <span style="font-family:monospace;font-size:11px;font-weight:800;color:#C8A24A;background:#0B1528;padding:1px 6px;border-radius:4px;">${safeCode}</span>
+              <span style="font-size:10px;font-weight:700;color:${statusHex};border:1px solid ${statusHex}40;background:${statusHex}18;padding:1px 6px;border-radius:999px;">${safeStatus}</span>
+            </div>
+            <div style="font-family:Cairo,Tajawal,sans-serif;font-weight:800;font-size:12.5px;line-height:1.35;margin-bottom:4px;">${safeTitle}</div>
+            <div style="font-size:11px;opacity:0.85;margin-bottom:4px;">
+              <span style="color:${catHex};font-weight:700;">${safeCat}</span> · بلدية ${safeMun} — ${safeHood}
+            </div>
+            <div style="font-size:10.5px;opacity:0.75;margin-bottom:6px;">${safeStreet}</div>
+            <div style="font-size:11px;line-height:1.4;opacity:0.9;border-top:1px solid rgba(148,163,184,0.3);padding-top:5px;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
+              ${safeNotes}
+            </div>
+            ${
+              onSelectRecord
+                ? `<button type="button" id="${btnId}" style="width:100%;padding:6px 10px;border:none;border-radius:7px;background:#0B1528;color:#FFFFFF;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:700;cursor:pointer;">
+                    فتح بطاقة التفاصيل والإدارة
+                  </button>`
+                : ''
+            }
+          </div>
+        `;
+
+        marker.bindPopup(popupHtml, { maxWidth: 260, closeButton: true });
+        if (onSelectRecord) {
+          marker.on('popupopen', () => {
+            const btn = document.getElementById(btnId);
+            if (btn) {
+              btn.onclick = () => {
+                marker.closePopup();
+                onSelectRecord(rec);
+              };
+            }
+          });
+        }
+      } else {
+        marker.on('click', () => {
+          if (onSelectRecord && !pickerMode) {
+            onSelectRecord(rec);
+          }
+        });
+      }
 
       marker.bindTooltip(
-        `<div style="direction:rtl;text-align:right;font-family:Tajawal,sans-serif;min-width:165px;">
-          <div style="font-weight:700;color:#0F172A;font-size:12px;margin-bottom:2px;">${rec.title}</div>
-          <div style="font-size:11px;color:#475569;">بلدية ${rec.municipality} · ${rec.neighborhood} · ${statusText}${rec.status !== 'completed' && elapsed >= 48 ? ` · <span style="color:#DC2626;font-weight:700;">متأخر ${elapsed} سا</span>` : ''}</div>
+        `<div style="direction:rtl;text-align:right;font-family:Tajawal,sans-serif;min-width:155px;">
+          <div style="font-weight:700;color:#0F172A;font-size:12px;margin-bottom:2px;">${safeCode} · ${safeTitle}</div>
+          <div style="font-size:11px;color:#475569;">بلدية ${safeMun} · ${safeHood} · ${safeStatus}${rec.status !== 'completed' && elapsed >= 48 ? ` · <span style="color:#DC2626;font-weight:700;">متأخر ${elapsed} سا</span>` : ''}</div>
         </div>`,
         { direction: 'top', offset: [0, -14], opacity: 0.98 }
       );
 
       marker.addTo(markersGroup);
     });
-  }, [records, layers, onSelectRecord, pickerMode]);
+  }, [records, layers, activeColorMode, onSelectRecord, pickerMode, enablePopupDetails]);
 
   // Handle container height class changes cleanly
   useEffect(() => {
@@ -496,52 +663,134 @@ export function InteractiveMap({
     { id: 'satellite', label: 'قمر صناعي', icon: Globe },
   ];
 
+  const legendItems =
+    activeColorMode === 'status'
+      ? [
+          { label: 'جديد', color: '#DC2626' },
+          { label: 'قيد المعالجة', color: '#D97706' },
+          { label: 'مكتمل', color: '#16A34A' },
+        ]
+      : [
+          { label: 'النظافة', color: '#DC2626' },
+          { label: 'الإنارة', color: '#D97706' },
+          { label: 'التشجير', color: '#16A34A' },
+        ];
+
   return (
     <div className="space-y-2.5">
-      {/* Map Switcher: OpenStreetMap & Satellite */}
-      {allowProviderSwitch && (
+      {/* Map Switcher: OpenStreetMap & Satellite + Color Mode Toggle */}
+      {(allowProviderSwitch || showColorToggle || (showGpsButton && pickerMode)) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200/80">
-            {layerOptions.map((opt) => {
-              const Icon = opt.icon;
-              const active = baseLayer === opt.id;
-              return (
+          <div className="flex flex-wrap items-center gap-2">
+            {allowProviderSwitch && (
+              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200/80">
+                {layerOptions.map((opt) => {
+                  const Icon = opt.icon;
+                  const active = baseLayer === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSelectBaseLayer(opt.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-bold transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                        active
+                          ? 'bg-[#0F172A] text-white shadow-sm'
+                          : 'text-slate-600 hover:bg-white/80 hover:text-[#0F172A]'
+                      }`}
+                    >
+                      <Icon
+                        className={`w-3.5 h-3.5 ${
+                          active ? 'text-[#C8A24A]' : 'text-slate-500'
+                        }`}
+                      />
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {showColorToggle && !pickerMode && (
+              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200/80">
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 text-[11px] font-semibold text-slate-500">
+                  <Palette className="w-3.5 h-3.5" />
+                  التلوين
+                </span>
                 <button
-                  key={opt.id}
                   type="button"
-                  onClick={() => handleSelectBaseLayer(opt.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-bold transition-all duration-200 whitespace-nowrap cursor-pointer ${
-                    active
+                  onClick={() => handleSetColorMode('category')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                    activeColorMode === 'category'
                       ? 'bg-[#0F172A] text-white shadow-sm'
-                      : 'text-slate-600 hover:bg-white/80 hover:text-[#0F172A]'
+                      : 'text-slate-600 hover:bg-white/80'
                   }`}
                 >
-                  <Icon
-                    className={`w-3.5 h-3.5 ${
-                      active ? 'text-[#C8A24A]' : 'text-slate-500'
-                    }`}
-                  />
-                  {opt.label}
+                  حسب النوع
                 </button>
-              );
-            })}
+                <button
+                  type="button"
+                  onClick={() => handleSetColorMode('status')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                    activeColorMode === 'status'
+                      ? 'bg-[#0F172A] text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white/80'
+                  }`}
+                >
+                  حسب الحالة
+                </button>
+              </div>
+            )}
           </div>
 
-          {tilesLoading && !tileError && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C8A24A]" />
-              جاري تحميل الخريطة...
-            </span>
+          <div className="flex items-center gap-2">
+            {tilesLoading && !tileError && (
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C8A24A]" />
+                جاري تحميل الخريطة...
+              </span>
+            )}
+
+            {showGpsButton && (
+              <button
+                type="button"
+                disabled={gpsBusy}
+                onClick={handleLocateGps}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-[11px] font-bold whitespace-nowrap cursor-pointer disabled:opacity-60 transition-colors"
+              >
+                {gpsBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Navigation className="w-3.5 h-3.5 shrink-0" />
+                )}
+                تحديد موقعي الحالي (GPS)
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* GPS Status Feedback */}
+      {gpsMessage && (
+        <div
+          role="status"
+          className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-2 ${
+            gpsMessage.kind === 'ok'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-red-50 border-red-200 text-[#DC2626]'
+          }`}
+        >
+          {gpsMessage.kind === 'err' ? (
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+          ) : (
+            <Navigation className="w-3.5 h-3.5 shrink-0" />
           )}
+          <span>{gpsMessage.text}</span>
         </div>
       )}
 
       {/* Main Map Frame */}
       <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-[#EAE6DC] dark:bg-[#0B1528]">
-        <div
-          ref={containerRef}
-          className={`relative w-full z-0 ${heightClass}`}
-        />
+        <div ref={containerRef} className={`relative w-full z-0 ${heightClass}`} />
 
         {/* Tile load failure fallback notice */}
         {tileError && (
@@ -657,18 +906,36 @@ export function InteractiveMap({
         {/* Picker helper hint */}
         {pickerMode && (
           <div className="absolute top-3 right-3 z-[400] bg-[#0F172A]/95 text-white px-3 py-1.5 rounded-lg text-xs font-medium shadow-md">
-            انقر على الموقع المطلوب في الخريطة لتحديد الإحداثيات
+            انقر على الخريطة لتحديد الموقع بدقة أو استخدم زر GPS
           </div>
         )}
 
-        {/* Subtle bottom-left coordinates & open map credit */}
-        {!compact && (
-          <div className="hidden sm:flex absolute bottom-3 left-3 z-[400] items-center gap-2 bg-white/90 px-2.5 py-1 rounded-md border border-slate-200 text-[11px] text-slate-600 tabular-nums shadow-sm">
-            <span>{FREE_TILE_CONFIG[baseLayer].label}</span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span>33.3683° N, 6.8674° E</span>
+        {/* Legend & open map credit (bottom-left) */}
+        {!compact && (showLegend || true) && (
+          <div className="hidden sm:flex absolute bottom-3 left-3 z-[400] flex-col items-start gap-1.5">
+            {showLegend && !pickerMode && (
+              <div className="flex items-center gap-2.5 bg-white/95 backdrop-blur-sm px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm text-[11px] font-semibold text-slate-700">
+                <span className="text-[10px] text-slate-500">
+                  {activeColorMode === 'status' ? 'مفتاح الحالة:' : 'مفتاح النوع:'}
+                </span>
+                {legendItems.map((it) => (
+                  <span key={it.label} className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0 border border-white shadow-xs"
+                      style={{ backgroundColor: it.color }}
+                    />
+                    {it.label}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center gap-2 bg-white/90 px-2.5 py-1 rounded-md border border-slate-200 text-[11px] text-slate-600 tabular-nums shadow-sm">
+              <span>{FREE_TILE_CONFIG[baseLayer].label}</span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span>33.3683° N, 6.8674° E</span>
+            </div>
           </div>
         )}
       </div>

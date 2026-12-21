@@ -59,6 +59,17 @@ export function getCategoryColor(category: PillarCategory): string {
   }
 }
 
+export function getStatusHexColor(status: RecordStatus): string {
+  switch (status) {
+    case 'completed':
+      return '#16A34A';
+    case 'in_progress':
+      return '#D97706';
+    case 'new':
+      return '#DC2626';
+  }
+}
+
 export function getStatusColorClass(status: RecordStatus): string {
   switch (status) {
     case 'completed':
@@ -81,7 +92,34 @@ export function getPriorityColorClass(priority: PriorityLevel): string {
   }
 }
 
-export function generateNextCode(records: FieldRecord[], category: PillarCategory, municipality: string): string {
+export function escapeHtml(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function sanitizeDisplayUrl(raw?: string): string {
+  if (!raw || typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (
+    /^https:\/\//i.test(trimmed) ||
+    /^http:\/\//i.test(trimmed) ||
+    /^\/src\/assets\//.test(trimmed) ||
+    /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)
+  ) {
+    return trimmed;
+  }
+  return '';
+}
+
+export function generateNextCode(
+  records: FieldRecord[],
+  category: PillarCategory,
+  municipality: string
+): string {
   const prefix =
     category === 'cleanliness' ? 'CLN' : category === 'lighting' ? 'LGT' : 'AFF';
   const munCode =
@@ -94,6 +132,27 @@ export function generateNextCode(records: FieldRecord[], category: PillarCategor
           : municipality === 'جامعة'
             ? 'DJM'
             : 'DBL';
-  const count = records.filter((r) => r.category === category).length + 1;
-  return `${prefix}-${munCode}-${String(count).padStart(2, '0')}`;
+
+  const codePrefix = `${prefix}-${munCode}-`;
+  const existingCodes = new Set(records.map((r) => r.code.toUpperCase()));
+  let maxSeq = 0;
+
+  for (const r of records) {
+    const upper = r.code.toUpperCase();
+    if (upper.startsWith(codePrefix)) {
+      const tail = upper.slice(codePrefix.length);
+      const parsed = parseInt(tail, 10);
+      if (Number.isFinite(parsed) && parsed > maxSeq) {
+        maxSeq = parsed;
+      }
+    }
+  }
+
+  let candidateSeq = maxSeq + 1;
+  let candidate = `${codePrefix}${String(candidateSeq).padStart(2, '0')}`;
+  while (existingCodes.has(candidate)) {
+    candidateSeq += 1;
+    candidate = `${codePrefix}${String(candidateSeq).padStart(2, '0')}`;
+  }
+  return candidate;
 }

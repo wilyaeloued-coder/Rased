@@ -25,10 +25,13 @@ import {
   UploadCloud,
   Sun,
   Moon,
+  FileSpreadsheet,
+  Megaphone,
 } from 'lucide-react';
 import {
   MUNICIPALITIES,
   STATUS_LABELS,
+  type AppPortalRoute,
   type AuditActionType,
   type AuditLogEntry,
   type FieldRecord,
@@ -38,7 +41,12 @@ import {
   type PillarCategory,
   type RecordStatus,
 } from './types/rasd';
-import { loadRecords, resetRecordsToSeed, saveRecords } from './utils/storage';
+import {
+  loadRecords,
+  mergeImportedRecords,
+  resetRecordsToSeed,
+  saveRecords,
+} from './utils/storage';
 import { getElapsedHours } from './utils/formatters';
 import { useAuth } from './contexts/AuthContext';
 import {
@@ -47,6 +55,7 @@ import {
   seedInitialRecordsToFirestore,
   subscribeAuditLogs,
   subscribeFieldRecords,
+  updateFieldRecordDetailsInCloud,
   updateFieldRecordStatusInCloud,
 } from './services/firestoreService';
 import { OverviewView } from './components/OverviewView';
@@ -55,6 +64,9 @@ import { LightingView } from './components/LightingView';
 import { AfforestationView } from './components/AfforestationView';
 import { FullMapView } from './components/FullMapView';
 import { AuditLogView } from './components/AuditLogView';
+import { AdminReportsView } from './components/AdminReportsView';
+import { AdminLoginView } from './components/AdminLoginView';
+import { CitizenPortal } from './components/CitizenPortal';
 import { RecordDetailDrawer } from './components/RecordDetailDrawer';
 import { AddRecordModal } from './components/AddRecordModal';
 import { DataReportsModal } from './components/DataReportsModal';
@@ -65,6 +77,28 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { useTheme } from './hooks/useTheme';
 
 const LOCAL_PHOTO_OVERRIDES_KEY = 'rasd_eloued_local_photos_v1';
+const LOCAL_ADMIN_AUTH_KEY = 'rasd_local_admin_auth_v1';
+
+function parseHashRoute(): { route: AppPortalRoute; code: string } {
+  if (typeof window === 'undefined') return { route: 'report', code: '' };
+  const rawHash = window.location.hash.replace(/^#/, '');
+  const [pathPart, queryPart = ''] = rawHash.split('?');
+  const normalized = pathPart.replace(/^\/+|\/+$/g, '').toLowerCase();
+  const params = new URLSearchParams(queryPart);
+  const code = params.get('code')?.trim().toUpperCase() || '';
+
+  if (normalized === 'admin') return { route: 'admin', code: '' };
+  if (normalized === 'track') return { route: 'track', code };
+  return { route: 'report', code: '' };
+}
+
+function loadLocalAdminAuth(): boolean {
+  try {
+    return sessionStorage.getItem(LOCAL_ADMIN_AUTH_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 const NAV_ITEMS: Array<{
   id: NavigationSection;
@@ -77,6 +111,7 @@ const NAV_ITEMS: Array<{
   { id: 'lighting', label: 'الإنارة العمومية', shortLabel: 'الإنارة', icon: Lightbulb },
   { id: 'afforestation', label: 'التشجير والمساحات الخضراء', shortLabel: 'التشجير', icon: Trees },
   { id: 'map', label: 'الخريطة الميدانية الشاملة', shortLabel: 'الخريطة', icon: MapIcon },
+  { id: 'reports', label: 'إدارة البلاغات والتقارير', shortLabel: 'التقارير', icon: FileSpreadsheet },
   { id: 'audit', label: 'سجل التدقيق والمتابعة', shortLabel: 'التدقيق', icon: ClipboardList },
 ];
 
@@ -126,9 +161,57 @@ export default function App() {
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [seedingCloud, setSeedingCloud] = useState(false);
 
+  // Portal routing (#/report, #/track, #/admin) & local preview admin session
+  const [routeState, setRouteState] = useState<{ route: AppPortalRoute; code: string }>(() =>
+    parseHashRoute()
+  );
+  const [localAdminAuth, setLocalAdminAuth] = useState<boolean>(() => loadLocalAdminAuth());
+
   const [activeSection, setActiveSection] = useState<NavigationSection>('overview');
   const [presentationMode, setPresentationMode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navigatePortal = (nextRoute: AppPortalRoute, code?: string) => {
+    const targetHash =
+      nextRoute === 'track' && code
+        ? `#/track?code=${encodeURIComponent(code)}`
+        : `#/${nextRoute}`;
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+    setRouteState({ route: nextRoute, code: code?.trim().toUpperCase() || '' });
+  };
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setRouteState(parseHashRoute());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const handleLocalAdminLogin = () => {
+    try {
+      sessionStorage.setItem(LOCAL_ADMIN_AUTH_KEY, 'true');
+    } catch {
+      // ignore storage failure
+    }
+    setLocalAdminAuth(true);
+    setRouteState({ route: 'admin', code: '' });
+  };
+
+  const handleAdminSignOut = async () => {
+    try {
+      sessionStorage.removeItem(LOCAL_ADMIN_AUTH_KEY);
+    } catch {
+      // ignore
+    }
+    setLocalAdminAuth(false);
+    if (user) {
+      await signOutUser();
+    }
+    navigatePortal('report');
+  };
 
   // Global Filters (Default: بلدية الوادي)
   const [filters, setFilters] = useState<GlobalFilters>({
@@ -431,6 +514,70 @@ export default function App() {
     showToast('تم تحديث حالة التدخل الميداني');
   };
 
+  const handleUpdateDetails = async (
+    id: string,
+    updates: { status?: RecordStatus; notes?: string; assignedTeam?: string }
+  ) => {
+    const target = records.find((r) => r.id === id);
+    if (!target) return;
+
+    if (cloudMode && user) {
+      if (!isAdmin && target.status === 'completed') {
+        showToast('السجل المكتمل مؤرشَف ولا يمكن تعديله إلا من طرف مشرف الولاية.', 'err');
+        return;
+      }
+      try {
+        await updateFieldRecordDetailsInCloud(
+          target,
+          updates,
+          isAdmin,
+          user.uid,
+          actorName
+        );
+        showToast(`تم حفظ التوجيهات وتحديث السجل ${target.code} سحابياً`);
+      } catch {
+        showToast('تعذر حفظ التعديلات في قاعدة البيانات. تحقق من الصلاحيات.', 'err');
+      }
+      return;
+    }
+
+    const now = new Date().toISOString();
+    setLocalRecords((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              ...(updates.status ? { status: updates.status } : {}),
+              ...(updates.notes !== undefined ? { notes: updates.notes } : {}),
+              ...(updates.assignedTeam !== undefined && updates.assignedTeam.trim()
+                ? { assignedTeam: updates.assignedTeam.trim() }
+                : {}),
+              updatedAt: now,
+            }
+          : r
+      )
+    );
+    const changes: string[] = [];
+    if (updates.status && updates.status !== target.status) {
+      changes.push(`الحالة ← "${STATUS_LABELS[updates.status]}"`);
+    }
+    if (updates.assignedTeam !== undefined && updates.assignedTeam !== target.assignedTeam) {
+      changes.push(`الفرقة ← "${updates.assignedTeam}"`);
+    }
+    if (updates.notes !== undefined && updates.notes !== target.notes) {
+      changes.push('تحديث الملاحظة الإدارية/التوجيه');
+    }
+    if (changes.length > 0) {
+      appendLocalAudit(
+        'status_update',
+        target.id,
+        target.code,
+        `تعديل تفاصيل السجل: ${changes.join(' · ')}`
+      );
+    }
+    showToast('تم حفظ التعديلات والملاحظات محلياً');
+  };
+
   const handleUpdateImage = (id: string, which: 'before' | 'after', dataUrl: string) => {
     setPhotoOverrides((prev) => ({
       ...prev,
@@ -498,9 +645,24 @@ export default function App() {
     }
   };
 
-  const handleImportRecords = (imported: FieldRecord[]) => {
+  const handleImportRecords = (
+    imported: FieldRecord[],
+    mode: 'merge' | 'replace' = 'replace'
+  ) => {
+    if (mode === 'merge') {
+      const result = mergeImportedRecords(localRecords, imported);
+      setLocalRecords(result.merged);
+      appendLocalAudit(
+        'create',
+        'batch-import',
+        'JSON-MERGE',
+        `دمج بيانات JSON: إضافة ${result.added} وتحديث ${result.updated} سجلاً`
+      );
+      showToast(`تم دمج الملف: إضافة ${result.added} وتحديث ${result.updated} سجلاً`);
+      return;
+    }
     setLocalRecords(imported);
-    showToast(`تم استيراد ${imported.length} سجلاً محلياً بنجاح`);
+    showToast(`تم استبدال البيانات بـ ${imported.length} سجلاً محلياً بنجاح`);
   };
 
   const handleResetDemo = () => {
@@ -582,6 +744,18 @@ export default function App() {
 
       {/* Sidebar Bottom Tools & Cloud Status */}
       <div className="px-3 py-4 border-t border-white/10 space-y-2">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            navigatePortal('report');
+          }}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#C8A24A]/15 hover:bg-[#C8A24A]/25 border border-[#C8A24A]/40 text-[#F7E7B8] text-xs font-bold transition-colors cursor-pointer"
+        >
+          <Megaphone className="w-4 h-4 text-[#C8A24A] shrink-0" />
+          <span>بوابة التبليغ والتتبع (المواطن)</span>
+        </button>
+
         <PWAInstallButton />
 
         <button
@@ -633,6 +807,56 @@ export default function App() {
       </div>
     </div>
   );
+
+  // Portal Routing Gate: Citizen Portal (#/report or #/track)
+  if (routeState.route === 'report' || routeState.route === 'track') {
+    return (
+      <>
+        <CitizenPortal
+          mode={routeState.route}
+          records={records}
+          onSwitchMode={(m) => navigatePortal(m)}
+          onSubmitReport={handleAddRecord}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          initialTrackCode={routeState.code}
+          cloudMode={cloudMode}
+        />
+        {toastMsg && (
+          <div
+            role="status"
+            className={`fixed bottom-20 md:bottom-5 left-5 z-[1200] no-print flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl border text-xs font-semibold ${
+              toastMsg.kind === 'err'
+                ? 'bg-[#7F1D1D] text-white border-red-400/50'
+                : 'bg-[#0B1528] text-white border-[#C8A24A]/50'
+            }`}
+          >
+            {toastMsg.kind === 'err' ? (
+              <AlertCircle className="w-4 h-4 text-red-300 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-[#C8A24A] shrink-0" />
+            )}
+            <span>{toastMsg.text}</span>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  // Admin Login Gate (#/admin when neither signed in via Firebase nor local preview admin)
+  if (!cloudMode && !localAdminAuth) {
+    return (
+      <AdminLoginView
+        onLocalLogin={handleLocalAdminLogin}
+        onGoogleLogin={async () => {
+          await signInWithGoogle();
+        }}
+        onBackToPortal={() => navigatePortal('report')}
+        authBusy={authBusy}
+        authError={authError}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F4F2EC] text-[#0B1528]">
@@ -714,15 +938,21 @@ export default function App() {
 
               {/* Auth Control */}
               {!presentationMode && authReady && (
-                user ? (
+                user || localAdminAuth ? (
                   <button
                     type="button"
-                    onClick={() => void signOutUser()}
+                    onClick={() => void handleAdminSignOut()}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
-                    title={`مسجل الدخول: ${user.email || actorName}`}
+                    title={
+                      user
+                        ? `مسجل الدخول: ${user.email || actorName} — خروج`
+                        : 'تسجيل الخروج من وضع الإدارة المحلي'
+                    }
                   >
                     <LogOut className="w-3.5 h-3.5 text-[#C8A24A] shrink-0" />
-                    <span className="hidden md:inline max-w-[110px] truncate">{actorName}</span>
+                    <span className="hidden md:inline max-w-[110px] truncate">
+                      {user ? actorName : 'خروج'}
+                    </span>
                   </button>
                 ) : (
                   <button
@@ -856,8 +1086,8 @@ export default function App() {
             </div>
           )}
 
-          {/* Global Filter Bar (hidden on Audit section) */}
-          {activeSection !== 'audit' && (
+          {/* Global Filter Bar (hidden on Audit & Reports sections which manage their own filters) */}
+          {activeSection !== 'audit' && activeSection !== 'reports' && (
             <div className="bg-white border-b border-[#E5DEC9] px-4 sm:px-6 py-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative flex-1 min-w-[200px] max-w-md">
@@ -1003,6 +1233,19 @@ export default function App() {
               />
             )}
 
+            {activeSection === 'reports' && (
+              <AdminReportsView
+                records={records}
+                onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
+                onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
+                onUpdateDetails={(id, updates) => void handleUpdateDetails(id, updates)}
+                onImportRecords={handleImportRecords}
+                onPrintReport={() => window.print()}
+                cloudMode={cloudMode}
+                isAdmin={isAdmin}
+              />
+            )}
+
             {activeSection === 'audit' && (
               <AuditLogView
                 logs={auditLogs}
@@ -1019,6 +1262,7 @@ export default function App() {
         record={selectedRecord}
         onClose={() => setSelectedRecordId(null)}
         onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
+        onUpdateDetails={(id, updates) => void handleUpdateDetails(id, updates)}
         onUpdateImage={handleUpdateImage}
         onDelete={(id) => void handleDeleteRecord(id)}
         cloudMode={cloudMode}
@@ -1044,7 +1288,7 @@ export default function App() {
         isOpen={isDataModalOpen}
         onClose={() => setIsDataModalOpen(false)}
         records={records}
-        onImportRecords={handleImportRecords}
+        onImportRecords={(recs) => handleImportRecords(recs, 'replace')}
         onResetDemo={handleResetDemo}
         onPrintReport={() => window.print()}
       />

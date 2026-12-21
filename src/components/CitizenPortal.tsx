@@ -1,0 +1,878 @@
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  Trash2,
+  Lightbulb,
+  Trees,
+  Camera,
+  Copy,
+  Check,
+  Search,
+  Send,
+  ShieldCheck,
+  MapPin,
+  Users,
+  MessageSquareText,
+  ArrowLeft,
+  Loader2,
+  Sun,
+  Moon,
+  PlusCircle,
+  ClipboardCheck,
+  AlertCircle,
+  CheckCircle2,
+  X,
+} from 'lucide-react';
+import {
+  CATEGORY_LABELS,
+  EL_OUED_NEIGHBORHOODS,
+  MUNICIPALITIES,
+  MUNICIPALITY_COORDS,
+  PRIORITY_LABELS,
+  type FieldRecord,
+  type MunicipalityName,
+  type PillarCategory,
+  type PriorityLevel,
+} from '../types/rasd';
+import { formatArabicDateTime, generateNextCode, getElapsedHours } from '../utils/formatters';
+import { compressImageFile } from '../utils/image';
+import { ElOuedEmblem } from './ElOuedEmblem';
+import { InteractiveMap } from './InteractiveMap';
+import {
+  CategoryIconLabel,
+  PriorityText,
+  ResilientImage,
+  SlaText,
+  StatusProgressSteps,
+  StatusText,
+} from './StatusIndicator';
+import { OfflineIndicator } from './OfflineIndicator';
+
+interface CitizenPortalProps {
+  mode: 'report' | 'track';
+  records: FieldRecord[];
+  onSwitchMode: (mode: 'report' | 'track' | 'admin') => void;
+  onSubmitReport: (record: FieldRecord) => Promise<void> | void;
+  isDark: boolean;
+  onToggleTheme: () => void;
+  initialTrackCode?: string;
+  cloudMode: boolean;
+}
+
+const CATEGORY_CARDS: Array<{
+  id: PillarCategory;
+  title: string;
+  subtitle: string;
+  icon: typeof Trash2;
+  activeBorder: string;
+  iconBg: string;
+}> = [
+  {
+    id: 'cleanliness',
+    title: 'نفايات ونظافة',
+    subtitle: 'نقطة سوداء، حاوية ممتلئة، مخلفات بناء',
+    icon: Trash2,
+    activeBorder: 'border-[#DC2626] bg-red-50/70',
+    iconBg: 'bg-red-100 text-[#DC2626]',
+  },
+  {
+    id: 'lighting',
+    title: 'إنارة عمومية',
+    subtitle: 'مصباح تالف، كابل مقطوع، خزانة تحكم',
+    icon: Lightbulb,
+    activeBorder: 'border-[#D97706] bg-amber-50/70',
+    iconBg: 'bg-amber-100 text-[#D97706]',
+  },
+  {
+    id: 'afforestation',
+    title: 'تشجير ومساحات',
+    subtitle: 'نقص سقي، رمال، صيانة أشجار ومساحات خضراء',
+    icon: Trees,
+    activeBorder: 'border-[#16A34A] bg-emerald-50/70',
+    iconBg: 'bg-emerald-100 text-[#16A34A]',
+  },
+];
+
+export function CitizenPortal({
+  mode,
+  records,
+  onSwitchMode,
+  onSubmitReport,
+  isDark,
+  onToggleTheme,
+  initialTrackCode = '',
+  cloudMode,
+}: CitizenPortalProps) {
+  // Report form state
+  const [category, setCategory] = useState<PillarCategory>('cleanliness');
+  const [municipality, setMunicipality] = useState<MunicipalityName>('الوادي');
+  const [neighborhood, setNeighborhood] = useState('وسط المدينة');
+  const [street, setStreet] = useState('');
+  const [title, setTitle] = useState('');
+  const [notes, setNotes] = useState('');
+  const [priority, setPriority] = useState<PriorityLevel>('medium');
+  const [coords, setCoords] = useState<{ lat: number; lng: number }>(
+    MUNICIPALITY_COORDS['الوادي']
+  );
+  const [imagePreview, setImagePreview] = useState<string | undefined>(undefined);
+  const [compressing, setCompressing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [submittedRecord, setSubmittedRecord] = useState<FieldRecord | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  // Track state
+  const [trackInput, setTrackInput] = useState(initialTrackCode);
+  const [trackedCode, setTrackedCode] = useState(initialTrackCode);
+  const [trackCopied, setTrackCopied] = useState(false);
+
+  useEffect(() => {
+    if (initialTrackCode) {
+      setTrackInput(initialTrackCode);
+      setTrackedCode(initialTrackCode);
+    }
+  }, [initialTrackCode]);
+
+  const trackedRecord = useMemo(() => {
+    const clean = trackedCode.trim().toUpperCase();
+    if (!clean) return null;
+    return records.find((r) => r.code.toUpperCase() === clean) || null;
+  }, [records, trackedCode]);
+
+  const quickTrackSamples = useMemo(() => records.slice(0, 4), [records]);
+
+  const handleMunicipalityChange = (next: MunicipalityName) => {
+    setMunicipality(next);
+    setCoords({
+      lat: MUNICIPALITY_COORDS[next].lat,
+      lng: MUNICIPALITY_COORDS[next].lng,
+    });
+  };
+
+  const handleImagePick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFormError('');
+    setCompressing(true);
+    try {
+      const compressed = await compressImageFile(file, 1280, 0.78);
+      setImagePreview(compressed);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'تعذر معالجة الصورة المرفقة.');
+    } finally {
+      setCompressing(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleCopy = async (text: string, which: 'confirm' | 'track') => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      document.body.removeChild(area);
+    }
+    if (which === 'confirm') {
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } else {
+      setTrackCopied(true);
+      window.setTimeout(() => setTrackCopied(false), 2000);
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    if (title.trim().length < 3) {
+      setFormError('يرجى كتابة وصف مختصر واضح للبلاغ (3 أحرف على الأقل).');
+      return;
+    }
+    if (neighborhood.trim().length < 2) {
+      setFormError('يرجى تحديد الحي أو القطاع.');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const code = generateNextCode(records, category, municipality);
+    const defaultTeam =
+      category === 'cleanliness'
+        ? `مصلحة النظافة — بلدية ${municipality}`
+        : category === 'lighting'
+          ? `فرقة الإنارة العمومية — بلدية ${municipality}`
+          : `مصلحة المساحات الخضراء — بلدية ${municipality}`;
+
+    const newRecord: FieldRecord = {
+      id: `rec_${Date.now()}`,
+      code,
+      category,
+      title: title.trim(),
+      municipality,
+      neighborhood: neighborhood.trim(),
+      street: street.trim() || `${neighborhood.trim()} — بلدية ${municipality}`,
+      lat: coords.lat,
+      lng: coords.lng,
+      status: 'new',
+      priority,
+      assignedTeam: defaultTeam,
+      reportedAt: now,
+      updatedAt: now,
+      notes: notes.trim() || 'بلاغ مرسل عبر بوابة المواطن والمراقب الميداني — رصد الوادي.',
+      beforeImage: imagePreview,
+      ...(category === 'cleanliness' && { cleanlinessType: 'نقطة سوداء' as const }),
+      ...(category === 'lighting' && {
+        lightingFaultType: 'مصباح تالف' as const,
+        lightingAxis: 'الأحياء السكنية' as const,
+        affectedPolesCount: 1,
+      }),
+      ...(category === 'afforestation' && {
+        treeSpecies: 'أشجار ظل ونخيل',
+        plantedCount: 1,
+        survivingCount: 1,
+        needsMaintenance: true,
+        maintenanceReason: 'بلاغ صيانة أو سقي عبر بوابة المواطن',
+      }),
+    };
+
+    setSubmitting(true);
+    try {
+      await onSubmitReport(newRecord);
+      setSubmittedRecord(newRecord);
+      setTrackInput(code);
+      setTrackedCode(code);
+      // Reset fields for next report
+      setTitle('');
+      setNotes('');
+      setStreet('');
+      setImagePreview(undefined);
+    } catch {
+      setFormError('تعذر إرسال البلاغ حالياً. يرجى المحاولة مرة أخرى.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleTrackSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    setTrackedCode(trackInput.trim().toUpperCase());
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F4F2EC] text-[#0B1528] flex flex-col pb-20 md:pb-8">
+      {/* Top Heritage Header */}
+      <header className="sticky top-0 z-30 bg-[#0B1528] text-white border-b border-[#C8A24A]/30">
+        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <ElOuedEmblem className="w-10 h-10 shrink-0" variant="dark" />
+            <div className="min-w-0">
+              <div className="font-display text-base sm:text-lg font-extrabold leading-none truncate">
+                رصد الوادي
+              </div>
+              <div className="text-[11px] text-[#C8A24A] font-semibold mt-1 truncate">
+                بوابة المواطن والمراقب الميداني — ولاية الوادي
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Desktop mode switcher */}
+            <nav className="hidden md:flex items-center gap-1 bg-white/10 p-1 rounded-lg">
+              <button
+                type="button"
+                onClick={() => onSwitchMode('report')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                  mode === 'report'
+                    ? 'bg-[#C8A24A] text-[#0B1528]'
+                    : 'text-slate-200 hover:text-white'
+                }`}
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                تبليغ جديد
+              </button>
+              <button
+                type="button"
+                onClick={() => onSwitchMode('track')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                  mode === 'track'
+                    ? 'bg-[#C8A24A] text-[#0B1528]'
+                    : 'text-slate-200 hover:text-white'
+                }`}
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                تتبع بلاغي
+              </button>
+              <button
+                type="button"
+                onClick={() => onSwitchMode('admin')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold text-slate-200 hover:bg-white/10 hover:text-white whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#C8A24A]" />
+                الإدارة
+              </button>
+            </nav>
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer transition-colors"
+              aria-label={isDark ? 'الوضع النهاري' : 'الوضع الليلي'}
+              title={isDark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
+            >
+              {isDark ? (
+                <Sun className="w-4 h-4 text-[#DFBC68]" />
+              ) : (
+                <Moon className="w-4 h-4 text-[#C8A24A]" />
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <OfflineIndicator />
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-5 sm:py-7 space-y-5">
+        {mode === 'report' ? (
+          submittedRecord ? (
+            /* Confirmation Card with Unique Tracking Number */
+            <div className="bg-white border border-[#E5DEC9] rounded-2xl shadow-lg p-6 sm:p-8 text-center space-y-5">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#16A34A] flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-9 h-9" />
+              </div>
+
+              <div className="space-y-1.5">
+                <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#0B1528]">
+                  تم استلام بلاغك بنجاح
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+                  احتفظ برقم التتبع التالي لمتابعة حالة المعالجة وتوجيهات الفرقة الميدانية ببلدية {submittedRecord.municipality}.
+                </p>
+              </div>
+
+              <div className="inline-flex flex-col sm:flex-row items-center gap-3 bg-[#FAF9F5] border-2 border-dashed border-[#C8A24A] rounded-2xl px-6 py-4 mx-auto">
+                <div>
+                  <div className="text-[11px] font-semibold text-slate-500">رقم التتبع الخاص بك</div>
+                  <div className="font-mono text-2xl sm:text-3xl font-extrabold text-[#0B1528] tracking-wider tabular-nums mt-0.5">
+                    {submittedRecord.code}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(submittedRecord.code, 'confirm')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1528] hover:bg-slate-800 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                >
+                  {copiedCode ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-400" />
+                      تم النسخ
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 text-[#C8A24A]" />
+                      نسخ الرقم
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTrackInput(submittedRecord.code);
+                    setTrackedCode(submittedRecord.code);
+                    setSubmittedRecord(null);
+                    onSwitchMode('track');
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C8A24A] hover:bg-[#b8923f] text-[#0B1528] text-sm font-extrabold cursor-pointer"
+                >
+                  تتبع بلاغي الآن
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubmittedRecord(null)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold cursor-pointer"
+                >
+                  إرسال بلاغ آخر
+                </button>
+              </div>
+            </div>
+          ) : (
+            /* New Report Form */
+            <form
+              onSubmit={handleSubmit}
+              className="bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden"
+            >
+              <div className="px-5 sm:px-6 py-4 bg-[#FAF9F5] border-b border-[#E5DEC9]">
+                <h1 className="font-display text-lg sm:text-xl font-extrabold text-[#0B1528]">
+                  إرسال بلاغ ميداني جديد
+                </h1>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {cloudMode
+                    ? 'يُرسل البلاغ مباشرة إلى خلية المتابعة الولائية ويصدر لك رقم تتبع فوري.'
+                    : 'ساهم في تحسين خدمات بلدية الوادي وبلديات الولاية وسيصدر لك رقم تتبع فوري.'}
+                </p>
+              </div>
+
+              <div className="p-5 sm:p-6 space-y-6">
+                {formError && (
+                  <div className="bg-red-50 border border-red-200 text-[#DC2626] rounded-xl px-4 py-3 text-xs font-bold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{formError}</span>
+                  </div>
+                )}
+
+                {/* 1. Category Icon Cards */}
+                <div className="space-y-2.5">
+                  <label className="block text-sm font-bold text-[#0B1528]">
+                    1. اختر نوع البلاغ
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {CATEGORY_CARDS.map((card) => {
+                      const Icon = card.icon;
+                      const active = category === card.id;
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          onClick={() => setCategory(card.id)}
+                          className={`text-right p-4 rounded-xl border-2 transition-all cursor-pointer flex sm:flex-col items-center sm:items-start gap-3 ${
+                            active
+                              ? `${card.activeBorder} shadow-sm`
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div
+                            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}
+                          >
+                            <Icon className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="font-display text-sm font-extrabold text-[#0B1528]">
+                              {card.title}
+                            </div>
+                            <div className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                              {card.subtitle}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 2. Map Location Picker + GPS */}
+                <div className="space-y-3">
+                  <label className="block text-sm font-bold text-[#0B1528]">
+                    2. حدد الموقع على الخريطة أو عبر GPS
+                  </label>
+                  <InteractiveMap
+                    records={[]}
+                    selectedMunicipality={municipality}
+                    pickerMode
+                    pickedCoords={coords}
+                    onPickCoords={setCoords}
+                    showLayerControls={false}
+                    showGpsButton
+                    heightClass="h-[260px] sm:h-[300px]"
+                    compact
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        البلدية *
+                      </label>
+                      <select
+                        value={municipality}
+                        onChange={(e) =>
+                          handleMunicipalityChange(e.target.value as MunicipalityName)
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40"
+                      >
+                        {MUNICIPALITIES.map((mun) => (
+                          <option key={mun} value={mun}>
+                            بلدية {mun}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        الحي / القطاع *
+                      </label>
+                      <input
+                        list="citizen-neighborhoods-list"
+                        type="text"
+                        value={neighborhood}
+                        onChange={(e) => setNeighborhood(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40"
+                        required
+                      />
+                      <datalist id="citizen-neighborhoods-list">
+                        {EL_OUED_NEIGHBORHOODS.map((n) => (
+                          <option key={n} value={n} />
+                        ))}
+                      </datalist>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        الشارع أو المعلم القريب
+                      </label>
+                      <input
+                        type="text"
+                        value={street}
+                        onChange={(e) => setStreet(e.target.value)}
+                        placeholder="مثال: قرب المسجد أو المدرسة"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Details & Priority */}
+                <div className="space-y-3">
+                  <label className="block text-sm font-bold text-[#0B1528]">
+                    3. وصف البلاغ ودرجة الاستعجال
+                  </label>
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="وصف مختصر (مثال: تراكم نفايات أمام المدخل الرئيسي لحي الرمال)"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40 focus:border-[#C8A24A]"
+                    required
+                  />
+                  <textarea
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="تفاصيل إضافية اختيارية تساعد الفرقة الميدانية على سرعة التدخل..."
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/40"
+                  />
+
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    {(
+                      [
+                        { id: 'normal', label: 'عادي' },
+                        { id: 'medium', label: 'متوسط' },
+                        { id: 'urgent', label: 'عاجل' },
+                      ] as const
+                    ).map((p) => {
+                      const active = priority === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setPriority(p.id)}
+                          className={`py-2 px-3 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                            active
+                              ? p.id === 'urgent'
+                                ? 'bg-[#DC2626] text-white border-[#DC2626]'
+                                : p.id === 'medium'
+                                  ? 'bg-[#D97706] text-white border-[#D97706]'
+                                  : 'bg-[#0B1528] text-white border-[#0B1528]'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 4. Photo Upload (Camera + Compression) */}
+                <div className="space-y-2.5">
+                  <label className="block text-sm font-bold text-[#0B1528]">
+                    4. إرفاق صورة (اختياري — تُضغط تلقائياً لتسريع الإرسال)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-dashed border-[#C8A24A]/60 bg-[#FAF9F5] hover:bg-[#F3EFE3] text-xs font-bold text-[#0B1528] cursor-pointer transition-colors">
+                      {compressing ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#C8A24A]" />
+                      ) : (
+                        <Camera className="w-4 h-4 text-[#C8A24A]" />
+                      )}
+                      {compressing
+                        ? 'جاري ضغط الصورة...'
+                        : imagePreview
+                          ? 'تغيير الصورة'
+                          : 'التقاط صورة بالكاميرا أو اختيار ملف'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={(e) => void handleImagePick(e)}
+                      />
+                    </label>
+
+                    {imagePreview && (
+                      <div className="relative">
+                        <img
+                          src={imagePreview}
+                          alt="معاينة الصورة المرفقة"
+                          className="w-20 h-16 object-cover rounded-lg border border-slate-200"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setImagePreview(undefined)}
+                          className="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-[#DC2626] text-white flex items-center justify-center cursor-pointer"
+                          aria-label="إزالة الصورة"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Submit Button */}
+                <div className="pt-3 border-t border-slate-100">
+                  <button
+                    type="submit"
+                    disabled={submitting || compressing}
+                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-[#0B1528] hover:bg-slate-800 text-white text-sm font-extrabold shadow-md cursor-pointer disabled:opacity-60 transition-colors"
+                  >
+                    {submitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-[#C8A24A]" />
+                    ) : (
+                      <Send className="w-4 h-4 text-[#C8A24A]" />
+                    )}
+                    إرسال البلاغ وإصدار رقم التتبع
+                  </button>
+                </div>
+              </div>
+            </form>
+          )
+        ) : (
+          /* Track Report View */
+          <div className="space-y-5">
+            <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+              <div>
+                <h1 className="font-display text-lg sm:text-xl font-extrabold text-[#0B1528]">
+                  تتبع حالة البلاغ
+                </h1>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  أدخل رقم التتبع الذي ظهر لك عند إرسال البلاغ لمعرفة آخر المستجدات.
+                </p>
+              </div>
+
+              <form onSubmit={handleTrackSubmit} className="flex flex-col sm:flex-row gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={trackInput}
+                    onChange={(e) => setTrackInput(e.target.value)}
+                    placeholder="مثال: CLN-W39-01"
+                    dir="ltr"
+                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-300 bg-[#FAF9F5] focus:bg-white font-mono text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#C8A24A]/50"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-[#C8A24A] hover:bg-[#b8923f] text-[#0B1528] text-sm font-extrabold whitespace-nowrap cursor-pointer"
+                >
+                  بحث عن البلاغ
+                </button>
+              </form>
+
+              {/* Quick sample buttons */}
+              {quickTrackSamples.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    بلاغات حديثة للتجربة:
+                  </span>
+                  {quickTrackSamples.map((sample) => (
+                    <button
+                      key={sample.id}
+                      type="button"
+                      onClick={() => {
+                        setTrackInput(sample.code);
+                        setTrackedCode(sample.code);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] font-bold cursor-pointer transition-colors ${
+                        trackedCode.toUpperCase() === sample.code.toUpperCase()
+                          ? 'bg-[#0B1528] text-[#C8A24A] border-[#0B1528]'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {sample.code}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {trackedCode && !trackedRecord && (
+              <div className="bg-white border border-amber-200 rounded-2xl p-6 text-center space-y-2">
+                <AlertCircle className="w-8 h-8 text-[#D97706] mx-auto" />
+                <div className="font-display text-sm font-bold text-[#0B1528]">
+                  لم يتم العثور على بلاغ بالرمز "{trackedCode}"
+                </div>
+                <p className="text-xs text-slate-500">
+                  تحقق من كتابة الرمز بشكل صحيح أو جرّب أحد الأزرار السريعة أعلاه.
+                </p>
+              </div>
+            )}
+
+            {trackedRecord && (
+              <div className="bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden">
+                <div className="bg-[#0B1528] text-white px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm font-extrabold text-[#C8A24A]">
+                        {trackedRecord.code}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(trackedRecord.code, 'track')}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-semibold cursor-pointer"
+                      >
+                        {trackCopied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        {trackCopied ? 'تم النسخ' : 'نسخ'}
+                      </button>
+                    </div>
+                    <h2 className="font-display text-base sm:text-lg font-bold mt-1">
+                      {trackedRecord.title}
+                    </h2>
+                  </div>
+                  <div className="bg-white/95 rounded-lg px-3 py-1.5">
+                    <StatusText status={trackedRecord.status} />
+                  </div>
+                </div>
+
+                <div className="p-5 sm:p-6 space-y-5">
+                  {/* Lifecycle Progress */}
+                  <div className="bg-[#FAF9F5] border border-[#E5DEC9] rounded-xl p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-[#0B1528]">مسار معالجة البلاغ</span>
+                      <SlaText
+                        hours={getElapsedHours(trackedRecord.reportedAt)}
+                        status={trackedRecord.status}
+                        showMeter
+                      />
+                    </div>
+                    <StatusProgressSteps status={trackedRecord.status} />
+                    <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+                      <CategoryIconLabel category={trackedRecord.category} />
+                      <span className="text-slate-300">·</span>
+                      <PriorityText priority={trackedRecord.priority} />
+                      <span className="text-slate-300">·</span>
+                      <span className="text-slate-600 tabular-nums">
+                        {CATEGORY_LABELS[trackedRecord.category]} ({PRIORITY_LABELS[trackedRecord.priority]})
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Info Grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-3 text-sm">
+                      <div className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white">
+                        <MapPin className="w-4 h-4 text-[#C8A24A] mt-0.5 shrink-0" />
+                        <div>
+                          <div className="text-xs text-slate-500">الموقع</div>
+                          <div className="font-bold text-[#0B1528] text-xs mt-0.5">
+                            بلدية {trackedRecord.municipality} — {trackedRecord.neighborhood}
+                          </div>
+                          <div className="text-[11px] text-slate-600 mt-0.5">{trackedRecord.street}</div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white">
+                        <Users className="w-4 h-4 text-[#C8A24A] mt-0.5 shrink-0" />
+                        <div>
+                          <div className="text-xs text-slate-500">الفرقة المكلفة</div>
+                          <div className="font-bold text-[#0B1528] text-xs mt-0.5">
+                            {trackedRecord.assignedTeam}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white">
+                        <MessageSquareText className="w-4 h-4 text-[#C8A24A] mt-0.5 shrink-0" />
+                        <div>
+                          <div className="text-xs text-slate-500">الملاحظات والتحديثات الإدارية</div>
+                          <p className="text-xs text-slate-700 leading-relaxed mt-0.5">
+                            {trackedRecord.notes || 'لا توجد تحديثات إدارية إضافية حالياً.'}
+                          </p>
+                          <div className="text-[10px] text-slate-400 mt-1.5 tabular-nums">
+                            آخر تحديث: {formatArabicDateTime(trackedRecord.updatedAt)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <ResilientImage
+                        src={trackedRecord.beforeImage}
+                        alt={trackedRecord.title}
+                        className="w-full h-44 rounded-xl border border-slate-200"
+                        fallbackTitle="لا توجد صورة مرفقة"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Single-record map */}
+                  <InteractiveMap
+                    records={[trackedRecord]}
+                    selectedMunicipality={trackedRecord.municipality}
+                    focusZoom={15}
+                    showLayerControls={false}
+                    showGpsButton={false}
+                    enablePopupDetails={false}
+                    heightClass="h-[240px]"
+                    compact
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* Fixed Bottom Navigation on Mobile */}
+      <nav
+        aria-label="التنقل السفلي"
+        className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0B1528] text-white border-t border-[#C8A24A]/35 grid grid-cols-3 h-16 shadow-2xl"
+      >
+        <button
+          type="button"
+          onClick={() => onSwitchMode('report')}
+          className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold cursor-pointer ${
+            mode === 'report' ? 'text-[#C8A24A]' : 'text-slate-300'
+          }`}
+        >
+          <PlusCircle className="w-5 h-5" />
+          <span>تبليغ جديد</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onSwitchMode('track')}
+          className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold cursor-pointer ${
+            mode === 'track' ? 'text-[#C8A24A]' : 'text-slate-300'
+          }`}
+        >
+          <ClipboardCheck className="w-5 h-5" />
+          <span>تتبع بلاغي</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onSwitchMode('admin')}
+          className="flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-slate-300 cursor-pointer"
+        >
+          <ShieldCheck className="w-5 h-5" />
+          <span>الإدارة</span>
+        </button>
+      </nav>
+    </div>
+  );
+}

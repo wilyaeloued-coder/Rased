@@ -298,6 +298,63 @@ export async function updateFieldRecordStatusInCloud(
   }
 }
 
+export async function updateFieldRecordDetailsInCloud(
+  record: FieldRecord,
+  updates: { status?: RecordStatus; notes?: string; assignedTeam?: string },
+  isAdmin: boolean,
+  actorUid: string,
+  actorName: string
+): Promise<void> {
+  const docId = sanitizeId(record.id);
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  const changesSummary: string[] = [];
+
+  if (updates.status && updates.status !== record.status) {
+    payload.status = updates.status;
+    changesSummary.push(
+      `تغيير الحالة من "${STATUS_LABELS[record.status]}" إلى "${STATUS_LABELS[updates.status]}"`
+    );
+  }
+  if (typeof updates.notes === 'string') {
+    const nextNotes = updates.notes.trim().slice(0, 1000);
+    if (nextNotes !== (record.notes || '').trim()) {
+      payload.notes = nextNotes;
+      changesSummary.push('تحديث الملاحظة / التوجيه الإداري');
+    }
+  }
+  // Only admins are permitted to mutate assignedTeam per firestore.rules
+  if (isAdmin && typeof updates.assignedTeam === 'string') {
+    const nextTeam = clampStr(updates.assignedTeam, 2, 140, record.assignedTeam);
+    if (nextTeam !== record.assignedTeam) {
+      payload.assignedTeam = nextTeam;
+      changesSummary.push(`تعديل الفرقة المكلفة إلى "${nextTeam}"`);
+    }
+  }
+
+  if (changesSummary.length === 0) return;
+
+  try {
+    const ref = doc(db, RECORDS_COL, docId);
+    await updateDoc(ref, payload);
+    const logId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await setDoc(
+      doc(db, AUDIT_COL, logId),
+      buildAuditPayload(
+        actorUid,
+        actorName,
+        'status_update',
+        docId,
+        record.code,
+        changesSummary.join(' · ')
+      )
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${RECORDS_COL}/${docId}`);
+  }
+}
+
 export async function deleteFieldRecordInCloud(
   record: FieldRecord,
   actorUid: string,

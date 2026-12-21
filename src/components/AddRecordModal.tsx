@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ChangeEvent } from 'react';
-import { X, Upload, MapPin } from 'lucide-react';
+import { X, Upload, MapPin, Loader2 } from 'lucide-react';
 import {
   EL_OUED_NEIGHBORHOODS,
   MUNICIPALITIES,
@@ -14,6 +14,7 @@ import {
   type RecordStatus,
 } from '../types/rasd';
 import { generateNextCode } from '../utils/formatters';
+import { compressImageFile } from '../utils/image';
 import { InteractiveMap } from './InteractiveMap';
 
 interface AddRecordModalProps {
@@ -67,6 +68,7 @@ export function AddRecordModal({
   const [lng, setLng] = useState<number>(MUNICIPALITY_COORDS[initMun].lng);
   const [showMapPicker, setShowMapPicker] = useState<boolean>(false);
   const [imageData, setImageData] = useState<string | undefined>(undefined);
+  const [compressing, setCompressing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   if (!isOpen) return null;
@@ -77,21 +79,19 @@ export function AddRecordModal({
     setLng(MUNICIPALITY_COORDS[val].lng);
   };
 
-  const handleImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1.8 * 1024 * 1024) {
-      setErrorMsg('حجم الصورة يجب أن لا يتجاوز 1.8 ميغابايت.');
-      return;
-    }
     setErrorMsg('');
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageData(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    setCompressing(true);
+    try {
+      const compressed = await compressImageFile(file, 1280, 0.78);
+      setImageData(compressed);
+    } catch {
+      setErrorMsg('تعذر ضغط أو قراءة الصورة المختارة. يرجى اختيار صورة صالحة.');
+    } finally {
+      setCompressing(false);
+    }
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -530,6 +530,7 @@ export function AddRecordModal({
                     setLng(c.lng);
                   }}
                   showLayerControls={false}
+                  showGpsButton
                   heightClass="h-52"
                   compact
                 />
@@ -553,13 +554,22 @@ export function AddRecordModal({
 
           <div className="flex items-center justify-between gap-3 pt-1">
             <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer">
-              <Upload className="w-4 h-4 text-[#C8A24A]" />
-              {imageData ? 'تم إرفاق صورة بنجاح (تغيير)' : 'إرفاق صورة ميدانية (اختياري)'}
+              {compressing ? (
+                <Loader2 className="w-4 h-4 text-[#C8A24A] animate-spin" />
+              ) : (
+                <Upload className="w-4 h-4 text-[#C8A24A]" />
+              )}
+              {compressing
+                ? 'جارٍ ضغط الصورة...'
+                : imageData
+                  ? 'تم إرفاق وضغط الصورة (تغيير)'
+                  : 'إرفاق صورة ميدانية (ضغط تلقائي)'}
               <input
                 type="file"
                 accept="image/*"
+                capture="environment"
                 className="hidden"
-                onChange={handleImageUpload}
+                onChange={(e) => void handleImageUpload(e)}
               />
             </label>
             {imageData && (

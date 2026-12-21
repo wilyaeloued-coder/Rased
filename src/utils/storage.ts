@@ -175,3 +175,39 @@ export function validateImportedRecords(data: unknown): FieldRecord[] | null {
   }
   return sanitized.length > 0 ? sanitized : null;
 }
+
+export function mergeImportedRecords(
+  existing: FieldRecord[],
+  incoming: FieldRecord[]
+): { merged: FieldRecord[]; added: number; updated: number } {
+  const byId = new Map<string, FieldRecord>();
+  const codeToId = new Map<string, string>();
+
+  for (const rec of existing) {
+    byId.set(rec.id, rec);
+    codeToId.set(rec.code.toUpperCase(), rec.id);
+  }
+
+  let added = 0;
+  let updated = 0;
+
+  for (const rec of incoming) {
+    const upperCode = rec.code.toUpperCase();
+    const matchedId = byId.has(rec.id) ? rec.id : codeToId.get(upperCode);
+
+    if (matchedId) {
+      const prev = byId.get(matchedId)!;
+      byId.set(matchedId, { ...prev, ...rec, id: matchedId });
+      updated += 1;
+    } else {
+      byId.set(rec.id, rec);
+      codeToId.set(upperCode, rec.id);
+      added += 1;
+    }
+  }
+
+  const merged = Array.from(byId.values()).sort(
+    (a, b) => new Date(b.reportedAt).getTime() - new Date(a.reportedAt).getTime()
+  );
+  return { merged, added, updated };
+}
