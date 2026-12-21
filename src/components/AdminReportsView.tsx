@@ -16,6 +16,8 @@ import {
   Clock,
   AlertCircle,
   ClipboardList,
+  Camera,
+  Loader2,
 } from 'lucide-react';
 import {
   CATEGORY_LABELS,
@@ -31,6 +33,7 @@ import {
   validateImportedRecords,
 } from '../utils/storage';
 import { formatArabicDate, getElapsedHours } from '../utils/formatters';
+import { compressImageForCloud } from '../utils/image';
 import { CategoryIconLabel, PriorityText, SlaText, StatusText } from './StatusIndicator';
 
 interface AdminReportsViewProps {
@@ -41,6 +44,7 @@ interface AdminReportsViewProps {
     id: string,
     updates: { status?: RecordStatus; notes?: string; assignedTeam?: string }
   ) => void;
+  onUpdateImage?: (id: string, which: 'before' | 'after', dataUrl: string) => Promise<void> | void;
   onImportRecords: (incoming: FieldRecord[], mode: 'merge' | 'replace') => void;
   onPrintReport: () => void;
   cloudMode: boolean;
@@ -52,6 +56,7 @@ export function AdminReportsView({
   onSelectRecord,
   onUpdateStatus,
   onUpdateDetails,
+  onUpdateImage,
   onImportRecords,
   onPrintReport,
   cloudMode,
@@ -70,6 +75,10 @@ export function AdminReportsView({
   const [noteModalRecord, setNoteModalRecord] = useState<FieldRecord | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
   const [teamDraft, setTeamDraft] = useState('');
+  const [afterPhotoDraft, setAfterPhotoDraft] = useState<string | null>(null);
+  const [compressingAfter, setCompressingAfter] = useState(false);
+  const [savingNote, setSavingNote] = useState(false);
+  const [afterPhotoError, setAfterPhotoError] = useState('');
 
   const [pendingImport, setPendingImport] = useState<FieldRecord[] | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -122,15 +131,42 @@ export function AdminReportsView({
     setNoteModalRecord(rec);
     setNoteDraft(rec.notes || '');
     setTeamDraft(rec.assignedTeam || '');
+    setAfterPhotoDraft(null);
+    setAfterPhotoError('');
   };
 
-  const handleSaveNote = () => {
+  const handleAfterPhotoPick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setAfterPhotoError('');
+    setCompressingAfter(true);
+    try {
+      const compressed = await compressImageForCloud(file);
+      setAfterPhotoDraft(compressed);
+    } catch (err) {
+      setAfterPhotoError(err instanceof Error ? err.message : 'تعذر ضغط الصورة المرفقة.');
+    } finally {
+      setCompressingAfter(false);
+    }
+  };
+
+  const handleSaveNote = async () => {
     if (!noteModalRecord) return;
-    onUpdateDetails(noteModalRecord.id, {
-      notes: noteDraft.trim(),
-      assignedTeam: teamDraft.trim(),
-    });
-    setNoteModalRecord(null);
+    setSavingNote(true);
+    try {
+      onUpdateDetails(noteModalRecord.id, {
+        notes: noteDraft.trim(),
+        assignedTeam: teamDraft.trim(),
+      });
+      if (afterPhotoDraft && onUpdateImage) {
+        await onUpdateImage(noteModalRecord.id, 'after', afterPhotoDraft);
+      }
+      setNoteModalRecord(null);
+      setAfterPhotoDraft(null);
+    } finally {
+      setSavingNote(false);
+    }
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -494,6 +530,9 @@ export function AdminReportsView({
                           <div className="font-bold text-xs text-slate-900">{rec.title}</div>
                           <div className="text-[11px] text-slate-500 mt-0.5">
                             بلدية {rec.municipality} · {rec.neighborhood} · {rec.assignedTeam}
+                            {(rec.hasAfterImage || rec.afterImage) && (
+                              <span className="text-[#16A34A] font-semibold"> · موثّق بصورة بعد العملية</span>
+                            )}
                           </div>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
@@ -572,6 +611,12 @@ export function AdminReportsView({
                     <span>{CATEGORY_LABELS[rec.category]}</span>
                     <span>·</span>
                     <span>بلدية {rec.municipality} — {rec.neighborhood}</span>
+                    {(rec.hasAfterImage || rec.afterImage) && (
+                      <>
+                        <span>·</span>
+                        <span className="text-[#16A34A] font-semibold">موثّق بصورة بعد العملية</span>
+                      </>
+                    )}
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
                     <select
@@ -653,26 +698,80 @@ export function AdminReportsView({
                   الملاحظة الإدارية / التوجيه الميداني
                 </label>
                 <textarea
-                  rows={4}
+                  rows={3}
                   value={noteDraft}
                   onChange={(e) => setNoteDraft(e.target.value)}
                   placeholder="أضف تعليمات للفرقة الميدانية أو تحديثاً يظهر للمواطن عند التتبع..."
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
                 />
               </div>
+
+              {onUpdateImage && (
+                <div className="space-y-2 pt-1 border-t border-slate-100">
+                  <label className="block text-xs font-bold text-slate-700">
+                    صورة المكان بعد العملية (اختياري)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-[#D4AF37]/70 bg-[#FDFBF5] hover:bg-[#F3EFE3] text-xs font-bold text-[#231A0E] cursor-pointer">
+                      {compressingAfter ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
+                      ) : (
+                        <Camera className="w-3.5 h-3.5 text-[#D4AF37]" />
+                      )}
+                      {compressingAfter
+                        ? 'جاري ضغط الصورة...'
+                        : afterPhotoDraft
+                          ? 'تغيير صورة ما بعد العملية'
+                          : 'التقاط أو رفع صورة بعد العملية'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        disabled={compressingAfter || savingNote}
+                        className="hidden"
+                        onChange={(e) => void handleAfterPhotoPick(e)}
+                      />
+                    </label>
+                    {afterPhotoDraft && (
+                      <div className="relative">
+                        <img
+                          src={afterPhotoDraft}
+                          alt="معاينة صورة بعد العملية"
+                          className="w-16 h-14 object-cover rounded-lg border border-[#E6D5A8]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setAfterPhotoDraft(null)}
+                          className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-[#DC2626] text-white flex items-center justify-center cursor-pointer"
+                          aria-label="إزالة الصورة"
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {afterPhotoError && (
+                    <p className="text-[11px] font-semibold text-[#DC2626]">{afterPhotoError}</p>
+                  )}
+                </div>
+              )}
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={savingNote}
                   onClick={() => setNoteModalRecord(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   إلغاء
                 </button>
                 <button
                   type="button"
-                  onClick={handleSaveNote}
-                  className="px-4 py-2 rounded-lg bg-[#231A0E] text-white text-xs font-bold cursor-pointer"
+                  disabled={savingNote || compressingAfter}
+                  onClick={() => void handleSaveNote()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#231A0E] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
+                  {savingNote && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />}
                   حفظ التوجيه
                 </button>
               </div>

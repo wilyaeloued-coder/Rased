@@ -14,7 +14,7 @@ import {
   type RecordStatus,
 } from '../types/rasd';
 import { generateNextCode } from '../utils/formatters';
-import { compressImageFile } from '../utils/image';
+import { compressImageForCloud } from '../utils/image';
 import { InteractiveMap } from './InteractiveMap';
 
 interface AddRecordModalProps {
@@ -85,7 +85,7 @@ export function AddRecordModal({
     setErrorMsg('');
     setCompressing(true);
     try {
-      const compressed = await compressImageFile(file, 1280, 0.78);
+      const compressed = await compressImageForCloud(file);
       setImageData(compressed);
     } catch {
       setErrorMsg('تعذر ضغط أو قراءة الصورة المختارة. يرجى اختيار صورة صالحة.');

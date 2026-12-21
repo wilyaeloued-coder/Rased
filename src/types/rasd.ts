@@ -67,6 +67,8 @@ export interface FieldRecord {
   notes: string;
   beforeImage?: string;
   afterImage?: string;
+  hasBeforeImage?: boolean;
+  hasAfterImage?: boolean;
 
   // Cloud metadata (populated when synced with Firestore)
   visibility?: 'wilaya';

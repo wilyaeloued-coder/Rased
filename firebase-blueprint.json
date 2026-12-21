@@ -107,6 +107,14 @@
           "maxLength": 500,
           "description": "رابط آمن لصورة المعاينة بعد التدخل"
         },
+        "hasBeforeImage": {
+          "type": "boolean",
+          "description": "يشير إلى وجود صورة قبل التدخل في المجموعة الفرعية للوسائط"
+        },
+        "hasAfterImage": {
+          "type": "boolean",
+          "description": "يشير إلى وجود صورة بعد التدخل في المجموعة الفرعية للوسائط"
+        },
         "cleanlinessType": {
           "type": "string",
           "enum": ["نقطة سوداء", "مخلفات بناء", "حاوية ممتلئة"]
@@ -267,6 +275,31 @@
         "updatedAt"
       ]
     },
+    "FieldMedia": {
+      "title": "FieldMedia",
+      "description": "صورة مضغوطة قبل أو بعد التدخل الميداني مرتبطة بسجل الرصد.",
+      "type": "object",
+      "properties": {
+        "slot": {
+          "type": "string",
+          "enum": ["before", "after"],
+          "description": "موضع الصورة: قبل التدخل أو بعد العملية"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 220000,
+          "pattern": "^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$",
+          "description": "صورة مضغوطة بصيغة Data URL ضمن الحد الآمن"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "الطابع الزمني الرسمي للرفع"
+        }
+      },
+      "required": ["slot", "dataUrl", "updatedAt"]
+    },
     "AdminRole": {
       "title": "AdminRole",
       "description": "سجل صلاحيات المشرفين (للقراءة فقط من العميل وتتم إدارته من وحدة تحكم Firebase).",
@@ -283,6 +316,10 @@
     "/field_records/{recordId}": {
       "schema": { "$ref": "#/entities/FieldRecord" },
       "description": "سجلات الرصد الميداني المشتركة على مستوى ولاية الوادي."
+    },
+    "/field_records/{recordId}/media/{slot}": {
+      "schema": { "$ref": "#/entities/FieldMedia" },
+      "description": "صور المعاينة المضغوطة قبل وبعد التدخل الميداني."
     },
     "/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },

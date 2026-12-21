@@ -59,6 +59,19 @@ service cloud.firestore {
         (val.matches('^/src/assets/.*$') || val.matches('^https://.*$') || val.size() == 0);
     }
 
+    function isValidFieldMedia(data, slot) {
+      let requiredKeys = ['slot', 'dataUrl', 'updatedAt'];
+      return data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(requiredKeys) &&
+        data.slot in ['before', 'after'] &&
+        data.slot == slot &&
+        data.dataUrl is string &&
+        data.dataUrl.size() >= 20 &&
+        data.dataUrl.size() <= 220000 &&
+        data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$') &&
+        data.updatedAt is timestamp;
+    }
+
     // Strict validation blueprint for FieldRecord
     function isValidFieldRecord(data) {
       let requiredKeys = [
@@ -100,6 +113,8 @@ service cloud.firestore {
         'updatedAt',
         'beforeImage',
         'afterImage',
+        'hasBeforeImage',
+        'hasAfterImage',
         'cleanlinessType',
         'lightingFaultType',
         'lightingAxis',
@@ -133,6 +148,8 @@ service cloud.firestore {
         data.updatedAt is timestamp &&
         (!('beforeImage' in data) || isValidSafeUrl(data.beforeImage)) &&
         (!('afterImage' in data) || isValidSafeUrl(data.afterImage)) &&
+        isValidOptionalBool(data, 'hasBeforeImage') &&
+        isValidOptionalBool(data, 'hasAfterImage') &&
         (!('cleanlinessType' in data) || data.cleanlinessType in ['نقطة سوداء', 'مخلفات بناء', 'حاوية ممتلئة']) &&
         (!('lightingFaultType' in data) || data.lightingFaultType in ['مصباح تالف', 'كابل مقطوع', 'خزانة تحكم', 'تخريب']) &&
         (!('lightingAxis' in data) || data.lightingAxis in ['المحاور الكبرى', 'الأحياء السكنية', 'محيط المؤسسات']) &&
@@ -173,17 +190,25 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    // Operational wilaya field records (no PII stored here)
+    // Operational wilaya field records (no PII stored here; public citizen submit & tracking enabled)
     match /field_records/{recordId} {
-      allow get: if isSignedIn() && isValidId(recordId) && (isAdmin() || existing().visibility == 'wilaya' || existing().ownerId == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || resource.data.visibility == 'wilaya' || resource.data.ownerId == request.auth.uid);
+      allow get: if isValidId(recordId) && (isAdmin() || existing().visibility == 'wilaya');
+      allow list: if isAdmin() || resource.data.visibility == 'wilaya';
 
-      allow create: if isVerified() &&
-        isValidId(recordId) &&
+      allow create: if isValidId(recordId) &&
         isValidFieldRecord(incoming()) &&
-        incoming().ownerId == request.auth.uid &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        (
+          (isVerified() && incoming().ownerId == request.auth.uid) ||
+          (
+            incoming().ownerId == 'citizen' &&
+            incoming().status == 'new' &&
+            incoming().visibility == 'wilaya' &&
+            (!('hasAfterImage' in incoming()) || incoming().hasAfterImage == false) &&
+            !('afterImage' in incoming())
+          )
+        );
 
       allow update: if isVerified() &&
         isValidId(recordId) &&
@@ -195,7 +220,7 @@ service cloud.firestore {
           isAdmin() ||
           (
             existing().status != 'completed' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'notes'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'notes', 'hasBeforeImage', 'hasAfterImage'])
           )
         );
 
@@ -205,9 +230,52 @@ service cloud.firestore {
           isAdmin() ||
           (existing().ownerId == request.auth.uid && existing().status != 'completed')
         );
+
+      // Compressed before/after intervention images subcollection (Master Gate checks parent doc)
+      match /media/{slot} {
+        allow get: if isValidId(recordId) &&
+          slot in ['before', 'after'] &&
+          exists(/databases/$(database)/documents/field_records/$(recordId)) &&
+          get(/databases/$(database)/documents/field_records/$(recordId)).data.visibility == 'wilaya';
+
+        allow list: if false;
+
+        allow create: if isValidId(recordId) &&
+          slot in ['before', 'after'] &&
+          isValidFieldMedia(incoming(), slot) &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/field_records/$(recordId)) &&
+          (
+            isAdmin() ||
+            (
+              isVerified() &&
+              get(/databases/$(database)/documents/field_records/$(recordId)).data.status != 'completed'
+            ) ||
+            (
+              slot == 'before' &&
+              get(/databases/$(database)/documents/field_records/$(recordId)).data.ownerId == 'citizen' &&
+              get(/databases/$(database)/documents/field_records/$(recordId)).data.status == 'new' &&
+              get(/databases/$(database)/documents/field_records/$(recordId)).data.hasBeforeImage == true
+            )
+          );
+
+        allow update: if isVerified() &&
+          isValidId(recordId) &&
+          slot in ['before', 'after'] &&
+          isValidFieldMedia(incoming(), slot) &&
+          incoming().updatedAt == request.time &&
+          incoming().slot == existing().slot &&
+          exists(/databases/$(database)/documents/field_records/$(recordId)) &&
+          (
+            isAdmin() ||
+            get(/databases/$(database)/documents/field_records/$(recordId)).data.status != 'completed'
+          );
+
+        allow delete: if isAdmin() && isValidId(recordId) && slot in ['before', 'after'];
+      }
     }
 
-    // Immutable audit trail
+    // Immutable audit trail (read/write strictly gated on authenticated staff)
     match /audit_logs/{logId} {
       allow get: if isSignedIn() && isValidId(logId) && (isAdmin() || existing().visibility == 'wilaya' || existing().actorUid == request.auth.uid);
       allow list: if isSignedIn() && (isAdmin() || resource.data.visibility == 'wilaya' || resource.data.actorUid == request.auth.uid);

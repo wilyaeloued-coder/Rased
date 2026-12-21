@@ -2,6 +2,8 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -40,11 +42,23 @@ function sanitizeSafeImageUrl(url?: string): string | undefined {
   if (!url || typeof url !== 'string') return undefined;
   const trimmed = url.trim();
   if (trimmed.length === 0 || trimmed.length > 500) return undefined;
-  // Never persist base64 data URLs in Firestore documents
+  // Never persist base64 data URLs directly on parent FieldRecord documents (use /media subcollection)
   if (/^\/src\/assets\/.+/.test(trimmed) || /^https:\/\/.+/.test(trimmed)) {
     return trimmed;
   }
   return undefined;
+}
+
+const VALID_CLOUD_MEDIA_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_CLOUD_MEDIA_LEN = 220000;
+
+function isValidCloudMediaDataUrl(dataUrl?: string): dataUrl is string {
+  return (
+    typeof dataUrl === 'string' &&
+    dataUrl.length >= 20 &&
+    dataUrl.length <= MAX_CLOUD_MEDIA_LEN &&
+    VALID_CLOUD_MEDIA_RE.test(dataUrl)
+  );
 }
 
 function clampStr(val: string | undefined, minLen: number, maxLen: number, fallback: string): string {
@@ -91,6 +105,8 @@ function mapDocToFieldRecord(id: string, data: DocumentData): FieldRecord {
     ownerId: typeof data.ownerId === 'string' ? data.ownerId : undefined,
     beforeImage: typeof data.beforeImage === 'string' && data.beforeImage ? data.beforeImage : undefined,
     afterImage: typeof data.afterImage === 'string' && data.afterImage ? data.afterImage : undefined,
+    hasBeforeImage: typeof data.hasBeforeImage === 'boolean' ? data.hasBeforeImage : undefined,
+    hasAfterImage: typeof data.hasAfterImage === 'boolean' ? data.hasAfterImage : undefined,
     cleanlinessType: data.cleanlinessType,
     lightingFaultType: data.lightingFaultType,
     lightingAxis: data.lightingAxis,
@@ -129,6 +145,8 @@ function buildRecordPayload(record: FieldRecord, ownerId: string) {
   const afterUrl = sanitizeSafeImageUrl(record.afterImage);
   if (beforeUrl) base.beforeImage = beforeUrl;
   if (afterUrl) base.afterImage = afterUrl;
+  if (record.hasBeforeImage === true) base.hasBeforeImage = true;
+  if (record.hasAfterImage === true) base.hasAfterImage = true;
 
   if (record.category === 'cleanliness' && record.cleanlinessType) {
     base.cleanlinessType = record.cleanlinessType;
@@ -243,12 +261,18 @@ export function subscribeAuditLogs(
 export async function createFieldRecordInCloud(
   record: FieldRecord,
   actorUid: string,
-  actorName: string
+  actorName: string,
+  beforeDataUrl?: string
 ): Promise<string> {
   const docId = sanitizeId(record.id || `rec_${Date.now()}`);
+  const validMedia = isValidCloudMediaDataUrl(beforeDataUrl) ? beforeDataUrl : undefined;
   try {
+    const payload = buildRecordPayload(
+      { ...record, ...(validMedia ? { hasBeforeImage: true } : {}) },
+      actorUid
+    );
     const batch = writeBatch(db);
-    batch.set(doc(db, RECORDS_COL, docId), buildRecordPayload(record, actorUid));
+    batch.set(doc(db, RECORDS_COL, docId), payload);
     const logId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     batch.set(
       doc(db, AUDIT_COL, logId),
@@ -262,9 +286,117 @@ export async function createFieldRecordInCloud(
       )
     );
     await batch.commit();
+
+    if (validMedia) {
+      await setDoc(doc(db, RECORDS_COL, docId, 'media', 'before'), {
+        slot: 'before',
+        dataUrl: validMedia,
+        updatedAt: serverTimestamp(),
+      });
+    }
     return docId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `${RECORDS_COL}/${docId}`);
+  }
+}
+
+/**
+ * Public citizen submission (no Google login required).
+ * Enforces ownerId = 'citizen', status = 'new', and never writes afterImage or audit_logs.
+ */
+export async function createCitizenReportInCloud(
+  record: FieldRecord,
+  beforeDataUrl?: string
+): Promise<string> {
+  const docId = sanitizeId(record.id || `rec_${Date.now()}`);
+  const validMedia = isValidCloudMediaDataUrl(beforeDataUrl) ? beforeDataUrl : undefined;
+  try {
+    const citizenRecord: FieldRecord = {
+      ...record,
+      status: 'new',
+      afterImage: undefined,
+      hasAfterImage: undefined,
+      hasBeforeImage: validMedia ? true : undefined,
+    };
+    const payload = buildRecordPayload(citizenRecord, 'citizen');
+    delete payload.afterImage;
+    delete payload.hasAfterImage;
+    if (!validMedia) {
+      delete payload.hasBeforeImage;
+    }
+
+    await setDoc(doc(db, RECORDS_COL, docId), payload);
+
+    if (validMedia) {
+      await setDoc(doc(db, RECORDS_COL, docId, 'media', 'before'), {
+        slot: 'before',
+        dataUrl: validMedia,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return docId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `${RECORDS_COL}/${docId}`);
+  }
+}
+
+export async function getFieldRecordByCodeFromCloud(
+  code: string
+): Promise<FieldRecord | null> {
+  const cleanCode = code.trim().toUpperCase();
+  if (!cleanCode) return null;
+  try {
+    const q = query(
+      collection(db, RECORDS_COL),
+      where('visibility', '==', 'wilaya'),
+      where('code', '==', cleanCode),
+      limit(1)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return null;
+    const first = snap.docs[0];
+    return mapDocToFieldRecord(first.id, first.data());
+  } catch {
+    return null;
+  }
+}
+
+export async function getFieldMediaFromCloud(
+  recordId: string,
+  slot: 'before' | 'after'
+): Promise<string | null> {
+  const docId = sanitizeId(recordId);
+  try {
+    const snap = await getDoc(doc(db, RECORDS_COL, docId, 'media', slot));
+    if (!snap.exists()) return null;
+    const dataUrl = snap.data().dataUrl;
+    return typeof dataUrl === 'string' && dataUrl.startsWith('data:image/') ? dataUrl : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveFieldMediaInCloud(
+  recordId: string,
+  slot: 'before' | 'after',
+  dataUrl: string
+): Promise<void> {
+  const docId = sanitizeId(recordId);
+  if (!isValidCloudMediaDataUrl(dataUrl)) {
+    throw new Error('حجم الصورة أو صيغتها غير صالحة للحفظ في قاعدة البيانات.');
+  }
+  try {
+    await setDoc(doc(db, RECORDS_COL, docId, 'media', slot), {
+      slot,
+      dataUrl,
+      updatedAt: serverTimestamp(),
+    });
+    await updateDoc(doc(db, RECORDS_COL, docId), {
+      ...(slot === 'before' ? { hasBeforeImage: true } : { hasAfterImage: true }),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${RECORDS_COL}/${docId}/media/${slot}`);
   }
 }
 
@@ -387,6 +519,21 @@ export async function clearAllFieldRecordsInCloud(
 ): Promise<number> {
   if (records.length === 0) return 0;
   try {
+    // Delete media subcollection docs best-effort first while parent docs still exist for rule checks
+    await Promise.all(
+      records.flatMap((rec) => {
+        const docId = sanitizeId(rec.id);
+        const tasks: Promise<void>[] = [];
+        if (rec.hasBeforeImage) {
+          tasks.push(deleteDoc(doc(db, RECORDS_COL, docId, 'media', 'before')).catch(() => {}));
+        }
+        if (rec.hasAfterImage) {
+          tasks.push(deleteDoc(doc(db, RECORDS_COL, docId, 'media', 'after')).catch(() => {}));
+        }
+        return tasks;
+      })
+    );
+
     const batch = writeBatch(db);
     for (const rec of records) {
       batch.delete(doc(db, RECORDS_COL, sanitizeId(rec.id)));

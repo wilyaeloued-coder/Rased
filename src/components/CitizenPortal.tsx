@@ -33,7 +33,11 @@ import {
   type PriorityLevel,
 } from '../types/rasd';
 import { formatArabicDateTime, generateNextCode, getElapsedHours } from '../utils/formatters';
-import { compressImageFile } from '../utils/image';
+import { compressImageForCloud } from '../utils/image';
+import {
+  getFieldMediaFromCloud,
+  getFieldRecordByCodeFromCloud,
+} from '../services/firestoreService';
 import { ElOuedEmblem } from './ElOuedEmblem';
 import { InteractiveMap } from './InteractiveMap';
 import {
@@ -50,11 +54,12 @@ interface CitizenPortalProps {
   mode: 'report' | 'track';
   records: FieldRecord[];
   onSwitchMode: (mode: 'report' | 'track') => void;
-  onSubmitReport: (record: FieldRecord) => Promise<void> | void;
+  onSubmitReport: (record: FieldRecord) => Promise<{ savedToCloud: boolean } | void> | void;
   isDark: boolean;
   onToggleTheme: () => void;
   initialTrackCode?: string;
   cloudMode: boolean;
+  cloudReadActive?: boolean;
 }
 
 const CATEGORY_CARDS: Array<{
@@ -100,6 +105,7 @@ export function CitizenPortal({
   onToggleTheme,
   initialTrackCode = '',
   cloudMode,
+  cloudReadActive = false,
 }: CitizenPortalProps) {
   // Report form state
   const [category, setCategory] = useState<PillarCategory>('cleanliness');
@@ -117,12 +123,18 @@ export function CitizenPortal({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [submittedRecord, setSubmittedRecord] = useState<FieldRecord | null>(null);
+  const [submittedToCloud, setSubmittedToCloud] = useState<boolean>(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
   // Track state
   const [trackInput, setTrackInput] = useState(initialTrackCode);
   const [trackedCode, setTrackedCode] = useState(initialTrackCode);
   const [trackCopied, setTrackCopied] = useState(false);
+  const [cloudTrackedRecord, setCloudTrackedRecord] = useState<FieldRecord | null>(null);
+  const [trackingLoading, setTrackingLoading] = useState(false);
+  const [trackedBeforeUrl, setTrackedBeforeUrl] = useState<string | null>(null);
+  const [trackedAfterUrl, setTrackedAfterUrl] = useState<string | null>(null);
+  const [loadingTrackedMedia, setLoadingTrackedMedia] = useState(false);
 
   useEffect(() => {
     if (initialTrackCode) {
@@ -131,11 +143,96 @@ export function CitizenPortal({
     }
   }, [initialTrackCode]);
 
-  const trackedRecord = useMemo(() => {
+  const localTrackedMatch = useMemo(() => {
     const clean = trackedCode.trim().toUpperCase();
     if (!clean) return null;
     return records.find((r) => r.code.toUpperCase() === clean) || null;
   }, [records, trackedCode]);
+
+  // Query Firestore directly when tracking a report so cross-device lookup always works
+  useEffect(() => {
+    const clean = trackedCode.trim().toUpperCase();
+    setCloudTrackedRecord(null);
+    if (!clean || !cloudReadActive) {
+      setTrackingLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setTrackingLoading(true);
+    void getFieldRecordByCodeFromCloud(clean)
+      .then((found) => {
+        if (!cancelled) setCloudTrackedRecord(found);
+      })
+      .finally(() => {
+        if (!cancelled) setTrackingLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [trackedCode, cloudReadActive]);
+
+  const trackedRecord = useMemo(() => {
+    // Prefer fresh cloud record when available, keeping any instant local image preview
+    if (cloudTrackedRecord) {
+      if (localTrackedMatch && localTrackedMatch.id === cloudTrackedRecord.id) {
+        return {
+          ...cloudTrackedRecord,
+          ...(localTrackedMatch.beforeImage ? { beforeImage: localTrackedMatch.beforeImage } : {}),
+          ...(localTrackedMatch.afterImage ? { afterImage: localTrackedMatch.afterImage } : {}),
+        };
+      }
+      return cloudTrackedRecord;
+    }
+    return localTrackedMatch;
+  }, [cloudTrackedRecord, localTrackedMatch]);
+
+  // Fetch before & after intervention photos from Firestore /media subcollection
+  useEffect(() => {
+    setTrackedBeforeUrl(null);
+    setTrackedAfterUrl(null);
+    if (!trackedRecord || !cloudReadActive) {
+      setLoadingTrackedMedia(false);
+      return;
+    }
+
+    const needBefore = Boolean(trackedRecord.hasBeforeImage && !trackedRecord.beforeImage);
+    const needAfter = Boolean(trackedRecord.hasAfterImage && !trackedRecord.afterImage);
+    if (!needBefore && !needAfter) {
+      setLoadingTrackedMedia(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingTrackedMedia(true);
+    void Promise.all([
+      needBefore ? getFieldMediaFromCloud(trackedRecord.id, 'before') : Promise.resolve(null),
+      needAfter ? getFieldMediaFromCloud(trackedRecord.id, 'after') : Promise.resolve(null),
+    ])
+      .then(([beforeUrl, afterUrl]) => {
+        if (cancelled) return;
+        if (beforeUrl) setTrackedBeforeUrl(beforeUrl);
+        if (afterUrl) setTrackedAfterUrl(afterUrl);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingTrackedMedia(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    trackedRecord?.id,
+    trackedRecord?.hasBeforeImage,
+    trackedRecord?.hasAfterImage,
+    trackedRecord?.beforeImage,
+    trackedRecord?.afterImage,
+    cloudReadActive,
+  ]);
+
+  const effectiveTrackedBefore = trackedRecord?.beforeImage || trackedBeforeUrl || undefined;
+  const effectiveTrackedAfter = trackedRecord?.afterImage || trackedAfterUrl || undefined;
 
   const quickTrackSamples = useMemo(() => records.slice(0, 4), [records]);
 
@@ -153,7 +250,7 @@ export function CitizenPortal({
     setFormError('');
     setCompressing(true);
     try {
-      const compressed = await compressImageFile(file, 1280, 0.78);
+      const compressed = await compressImageForCloud(file);
       setImagePreview(compressed);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'تعذر معالجة الصورة المرفقة.');
@@ -238,7 +335,8 @@ export function CitizenPortal({
 
     setSubmitting(true);
     try {
-      await onSubmitReport(newRecord);
+      const result = await onSubmitReport(newRecord);
+      setSubmittedToCloud(Boolean(result?.savedToCloud));
       setSubmittedRecord(newRecord);
       setTrackInput(code);
       setTrackedCode(code);
@@ -341,6 +439,11 @@ export function CitizenPortal({
                 <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
                   احتفظ برقم التتبع التالي لمتابعة حالة المعالجة وتوجيهات الفرقة الميدانية ببلدية {submittedRecord.municipality}.
                 </p>
+                <p className="text-[11px] font-semibold text-[#9A7418]">
+                  {submittedToCloud
+                    ? 'تم حفظ البلاغ في قاعدة البيانات المركزية ويمكن تتبعه من أي جهاز.'
+                    : 'تم حفظ البلاغ محلياً على هذا الجهاز لعدم توفر اتصال بقاعدة البيانات حالياً.'}
+                </p>
               </div>
 
               <div className="inline-flex flex-col sm:flex-row items-center gap-3 bg-[#FDFBF5] border-2 border-dashed border-[#D4AF37] rounded-2xl px-6 py-4 mx-auto">
@@ -403,8 +506,8 @@ export function CitizenPortal({
                   إرسال بلاغ ميداني جديد
                 </h1>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  {cloudMode
-                    ? 'يُرسل البلاغ مباشرة إلى خلية المتابعة الولائية ويصدر لك رقم تتبع فوري.'
+                  {cloudMode || cloudReadActive
+                    ? 'يُرسل البلاغ مباشرة إلى قاعدة البيانات المركزية لولاية الوادي ويصدر لك رقم تتبع فوري.'
                     : 'ساهم في تحسين خدمات بلدية الوادي وبلديات الولاية وسيصدر لك رقم تتبع فوري.'}
                 </p>
               </div>
@@ -703,7 +806,16 @@ export function CitizenPortal({
               )}
             </div>
 
-            {trackedCode && !trackedRecord && (
+            {trackedCode && trackingLoading && !trackedRecord && (
+              <div className="bg-white border border-[#E6D5A8] rounded-2xl p-6 text-center space-y-2">
+                <Loader2 className="w-7 h-7 animate-spin text-[#D4AF37] mx-auto" />
+                <div className="font-display text-sm font-bold text-[#231A0E]">
+                  جاري البحث عن البلاغ "{trackedCode}" في قاعدة البيانات...
+                </div>
+              </div>
+            )}
+
+            {trackedCode && !trackingLoading && !trackedRecord && (
               <div className="bg-white border border-amber-200 rounded-2xl p-6 text-center space-y-2">
                 <AlertCircle className="w-8 h-8 text-[#D97706] mx-auto" />
                 <div className="font-display text-sm font-bold text-[#231A0E]">
@@ -802,13 +914,50 @@ export function CitizenPortal({
                       </div>
                     </div>
 
-                    <div className="space-y-3">
-                      <ResilientImage
-                        src={trackedRecord.beforeImage}
-                        alt={trackedRecord.title}
-                        className="w-full h-44 rounded-xl border border-slate-200"
-                        fallbackTitle="لا توجد صورة مرفقة"
-                      />
+                    <div className="space-y-2.5">
+                      {loadingTrackedMedia ? (
+                        <div className="w-full h-44 rounded-xl border border-slate-200 bg-[#FDFBF5] flex items-center justify-center gap-2 text-xs text-slate-500">
+                          <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" />
+                          جاري تحميل صور البلاغ...
+                        </div>
+                      ) : effectiveTrackedAfter || trackedRecord.hasAfterImage ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="space-y-1">
+                            <div className="text-[11px] font-bold text-slate-600">
+                              صورة البلاغ (قبل التدخل)
+                            </div>
+                            <ResilientImage
+                              src={effectiveTrackedBefore}
+                              alt={`قبل التدخل — ${trackedRecord.title}`}
+                              className="w-full h-40 rounded-xl border border-slate-200"
+                              fallbackTitle="لا توجد صورة قبل التدخل"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <div className="text-[11px] font-bold text-[#16A34A]">
+                              صورة المكان (بعد العملية)
+                            </div>
+                            <ResilientImage
+                              src={effectiveTrackedAfter}
+                              alt={`بعد العملية — ${trackedRecord.title}`}
+                              className="w-full h-40 rounded-xl border border-[#E6D5A8]"
+                              fallbackTitle="تعذر عرض صورة ما بعد العملية"
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-1">
+                          <div className="text-[11px] font-bold text-slate-600">
+                            صورة البلاغ (قبل التدخل)
+                          </div>
+                          <ResilientImage
+                            src={effectiveTrackedBefore}
+                            alt={trackedRecord.title}
+                            className="w-full h-44 rounded-xl border border-slate-200"
+                            fallbackTitle="لا توجد صورة مرفقة"
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
 

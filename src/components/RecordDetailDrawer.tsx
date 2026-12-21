@@ -15,8 +15,12 @@ import {
   Check,
   Edit3,
   Save,
+  Camera,
+  Loader2,
 } from 'lucide-react';
 import type { FieldRecord, RecordStatus } from '../types/rasd';
+import { compressImageForCloud } from '../utils/image';
+import { getFieldMediaFromCloud } from '../services/firestoreService';
 import {
   formatArabicDateTime,
   formatArabicDate,
@@ -42,9 +46,10 @@ interface RecordDetailDrawerProps {
     id: string,
     updates: { status?: RecordStatus; notes?: string; assignedTeam?: string }
   ) => void;
-  onUpdateImage: (id: string, which: 'before' | 'after', dataUrl: string) => void;
+  onUpdateImage: (id: string, which: 'before' | 'after', dataUrl: string) => Promise<void> | void;
   onDelete: (id: string) => void;
   cloudMode?: boolean;
+  cloudReadActive?: boolean;
   isAdmin?: boolean;
   currentUserId?: string | null;
 }
@@ -57,6 +62,7 @@ export function RecordDetailDrawer({
   onUpdateImage,
   onDelete,
   cloudMode = false,
+  cloudReadActive = false,
   isAdmin = false,
   currentUserId = null,
 }: RecordDetailDrawerProps) {
@@ -65,16 +71,62 @@ export function RecordDetailDrawer({
   const [editingDetails, setEditingDetails] = useState(false);
   const [teamDraft, setTeamDraft] = useState('');
   const [notesDraft, setNotesDraft] = useState('');
+  const [cloudBeforeUrl, setCloudBeforeUrl] = useState<string | null>(null);
+  const [cloudAfterUrl, setCloudAfterUrl] = useState<string | null>(null);
+  const [loadingBefore, setLoadingBefore] = useState(false);
+  const [loadingAfter, setLoadingAfter] = useState(false);
+  const [uploadingSlot, setUploadingSlot] = useState<'before' | 'after' | null>(null);
+  const [photoError, setPhotoError] = useState('');
 
   useEffect(() => {
     setConfirmDelete(false);
     setEditingDetails(false);
     setCopied(false);
+    setPhotoError('');
+    setCloudBeforeUrl(null);
+    setCloudAfterUrl(null);
+    setUploadingSlot(null);
     if (record) {
       setTeamDraft(record.assignedTeam || '');
       setNotesDraft(record.notes || '');
     }
   }, [record?.id]);
+
+  // Lazy-load compressed before/after media from Firestore subcollection when flagged
+  useEffect(() => {
+    if (!record || !cloudReadActive) return;
+    let cancelled = false;
+
+    if (record.hasBeforeImage && !record.beforeImage) {
+      setLoadingBefore(true);
+      void getFieldMediaFromCloud(record.id, 'before')
+        .then((url) => {
+          if (!cancelled && url) setCloudBeforeUrl(url);
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingBefore(false);
+        });
+    } else {
+      setLoadingBefore(false);
+    }
+
+    if (record.hasAfterImage && !record.afterImage) {
+      setLoadingAfter(true);
+      void getFieldMediaFromCloud(record.id, 'after')
+        .then((url) => {
+          if (!cancelled && url) setCloudAfterUrl(url);
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingAfter(false);
+        });
+    } else {
+      setLoadingAfter(false);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [record?.id, record?.hasBeforeImage, record?.hasAfterImage, record?.beforeImage, record?.afterImage, cloudReadActive]);
 
   if (!record) return null;
 
@@ -112,19 +164,27 @@ export function RecordDetailDrawer({
   const survival = getSurvivalRate(record);
   const irrigationDays = getDaysSince(record.lastIrrigationDate);
 
-  const handleFileChange = (which: 'before' | 'after', e: ChangeEvent<HTMLInputElement>) => {
+  const effectiveBeforeImage = record.beforeImage || cloudBeforeUrl || undefined;
+  const effectiveAfterImage = record.afterImage || cloudAfterUrl || undefined;
+
+  const handleFileChange = async (which: 'before' | 'after', e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 1.8 * 1024 * 1024) {
-      return;
+    e.target.value = '';
+    if (!file || isLockedForUser) return;
+    setPhotoError('');
+    setUploadingSlot(which);
+    try {
+      const compressed = await compressImageForCloud(file);
+      if (which === 'before') setCloudBeforeUrl(compressed);
+      else setCloudAfterUrl(compressed);
+      await onUpdateImage(record.id, which, compressed);
+    } catch (err) {
+      setPhotoError(
+        err instanceof Error ? err.message : 'تعذر ضغط أو رفع الصورة الميدانية.'
+      );
+    } finally {
+      setUploadingSlot(null);
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUpdateImage(record.id, which, reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   return (
@@ -456,61 +516,109 @@ export function RecordDetailDrawer({
             )}
           </div>
 
-          {/* Photographic Evidence (Before / After) */}
+          {/* Photographic Evidence (Before / After for all categories) */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold text-slate-700">
-              {record.category === 'cleanliness'
-                ? 'التوثيق المصور (قبل / بعد التدخل)'
-                : 'صورة المعاينة الميدانية'}
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-slate-700">
+                التوثيق المصور (قبل / بعد التدخل)
+              </h3>
+              {(effectiveAfterImage || record.hasAfterImage) && (
+                <span className="text-[11px] font-bold text-[#16A34A]">
+                  موثّق بعد العملية
+                </span>
+              )}
+            </div>
 
-            <div className={`grid gap-3 ${record.category === 'cleanliness' ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {photoError && (
+              <div className="text-[11px] font-semibold text-[#DC2626] bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {photoError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Before Intervention */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                  <span>{record.category === 'cleanliness' ? 'قبل التدخل' : 'معاينة الموقع'}</span>
-                  <label className="inline-flex items-center gap-1 text-[#2A1F10] hover:text-[#9A7418] cursor-pointer">
-                    <Upload className="w-3 h-3" />
-                    تحديث
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleFileChange('before', e)}
-                    />
-                  </label>
-                </div>
-                <ResilientImage
-                  src={record.beforeImage}
-                  alt={`صورة قبل التدخل — ${record.title}`}
-                  className="w-full h-36 rounded-lg border border-slate-200"
-                  fallbackTitle="لم تُرفق صورة بعد"
-                />
-              </div>
-
-              {record.category === 'cleanliness' && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                    <span>بعد التدخل</span>
+                  <span>قبل التدخل</span>
+                  {!isLockedForUser && (
                     <label className="inline-flex items-center gap-1 text-[#2A1F10] hover:text-[#9A7418] cursor-pointer">
-                      <Upload className="w-3 h-3" />
-                      رفع صورة
+                      {uploadingSlot === 'before' ? (
+                        <Loader2 className="w-3 h-3 animate-spin text-[#D4AF37]" />
+                      ) : (
+                        <Camera className="w-3 h-3 text-[#D4AF37]" />
+                      )}
+                      {uploadingSlot === 'before' ? 'جاري الرفع...' : 'تحديث'}
                       <input
                         type="file"
                         accept="image/*"
+                        capture="environment"
+                        disabled={uploadingSlot !== null}
                         className="hidden"
-                        onChange={(e) => handleFileChange('after', e)}
+                        onChange={(e) => void handleFileChange('before', e)}
                       />
                     </label>
-                  </div>
-                  <ResilientImage
-                    src={record.afterImage}
-                    alt={`صورة بعد التدخل — ${record.title}`}
-                    className="w-full h-36 rounded-lg border border-slate-200"
-                    fallbackTitle="بانتظار صورة ما بعد المعالجة"
-                  />
+                  )}
                 </div>
-              )}
+                {loadingBefore ? (
+                  <div className="w-full h-36 rounded-lg border border-slate-200 bg-[#FDFBF5] flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" />
+                    جاري تحميل الصورة...
+                  </div>
+                ) : (
+                  <ResilientImage
+                    src={effectiveBeforeImage}
+                    alt={`صورة قبل التدخل — ${record.title}`}
+                    className="w-full h-36 rounded-lg border border-slate-200"
+                    fallbackTitle="لم تُرفق صورة قبل التدخل"
+                  />
+                )}
+              </div>
+
+              {/* After Intervention */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                  <span>بعد العملية / التدخل</span>
+                  {!isLockedForUser && (
+                    <label className="inline-flex items-center gap-1 text-[#2A1F10] hover:text-[#9A7418] cursor-pointer font-bold">
+                      {uploadingSlot === 'after' ? (
+                        <Loader2 className="w-3 h-3 animate-spin text-[#D4AF37]" />
+                      ) : (
+                        <Upload className="w-3 h-3 text-[#D4AF37]" />
+                      )}
+                      {uploadingSlot === 'after'
+                        ? 'جاري الرفع...'
+                        : effectiveAfterImage
+                          ? 'تغيير الصورة'
+                          : 'إرفاق صورة'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        disabled={uploadingSlot !== null}
+                        className="hidden"
+                        onChange={(e) => void handleFileChange('after', e)}
+                      />
+                    </label>
+                  )}
+                </div>
+                {loadingAfter ? (
+                  <div className="w-full h-36 rounded-lg border border-slate-200 bg-[#FDFBF5] flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" />
+                    جاري تحميل الصورة...
+                  </div>
+                ) : (
+                  <ResilientImage
+                    src={effectiveAfterImage}
+                    alt={`صورة بعد العملية — ${record.title}`}
+                    className="w-full h-36 rounded-lg border border-[#E6D5A8]"
+                    fallbackTitle="بانتظار صورة المكان بعد العملية"
+                  />
+                )}
+              </div>
             </div>
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              تُضغط الصور تلقائياً وتُعرض للمواطن في صفحة تتبع البلاغ فور حفظها سحابياً.
+            </p>
           </div>
         </div>
 

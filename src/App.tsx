@@ -51,8 +51,10 @@ import { getElapsedHours } from './utils/formatters';
 import { useAuth } from './contexts/AuthContext';
 import {
   clearAllFieldRecordsInCloud,
+  createCitizenReportInCloud,
   createFieldRecordInCloud,
   deleteFieldRecordInCloud,
+  saveFieldMediaInCloud,
   subscribeAuditLogs,
   subscribeFieldRecords,
   updateFieldRecordDetailsInCloud,
@@ -256,6 +258,7 @@ export default function App() {
   const [isDataModalOpen, setIsDataModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
 
+  const cloudReadActive = Boolean(cloudReachable);
   const cloudMode = Boolean(authReady && user && isVerified && cloudReachable);
   const actorName = profile?.displayName || user?.displayName || 'مستخدم المنظومة';
 
@@ -268,11 +271,10 @@ export default function App() {
     savePhotoOverrides(photoOverrides);
   }, [photoOverrides]);
 
-  // Live Firestore subscriptions (strictly gated on authReady && user && isVerified)
+  // Live public Firestore subscription for wilaya field_records (enables live citizen reports in /admin and /track)
   useEffect(() => {
-    if (!authReady || !user || !isVerified || !cloudReachable) {
+    if (!cloudReadActive) {
       setCloudRecords(null);
-      setCloudAuditLogs([]);
       setCloudError(null);
       return;
     }
@@ -287,6 +289,19 @@ export default function App() {
         setCloudError('تعذر مزامنة السجلات السحابية. تأكد من صلاحيات الحساب أو اتصال الشبكة.');
       }
     );
+
+    return () => {
+      unsubRecords();
+    };
+  }, [cloudReadActive]);
+
+  // Audit logs subscription remains strictly gated on verified authenticated staff
+  useEffect(() => {
+    if (!cloudMode) {
+      setCloudAuditLogs([]);
+      return;
+    }
+
     const unsubLogs = subscribeAuditLogs(
       (items) => setCloudAuditLogs(items),
       () => {
@@ -295,10 +310,9 @@ export default function App() {
     );
 
     return () => {
-      unsubRecords();
       unsubLogs();
     };
-  }, [authReady, user, isVerified, cloudReachable]);
+  }, [cloudMode]);
 
   // Keyboard Escape handler
   useEffect(() => {
@@ -322,9 +336,9 @@ export default function App() {
     }, 3400);
   };
 
-  // Merge active dataset (cloud when signed in & synced, else local preview) + local photo previews
+  // Merge active dataset (live Firestore when reachable, else local preview) + local photo previews
   const records = useMemo(() => {
-    const source = cloudMode && cloudRecords !== null ? cloudRecords : localRecords;
+    const source = cloudReadActive && cloudRecords !== null ? cloudRecords : localRecords;
     return source.map((rec) => {
       const ov = photoOverrides[rec.id];
       if (!ov) return rec;
@@ -334,13 +348,13 @@ export default function App() {
         ...(ov.afterImage ? { afterImage: ov.afterImage } : {}),
       };
     });
-  }, [cloudMode, cloudRecords, localRecords, photoOverrides]);
+  }, [cloudReadActive, cloudRecords, localRecords, photoOverrides]);
 
   const auditLogs = useMemo(() => {
     return cloudMode ? cloudAuditLogs : localAuditLogs;
   }, [cloudMode, cloudAuditLogs, localAuditLogs]);
 
-  const cloudIsEmpty = cloudMode && cloudRecords !== null && cloudRecords.length === 0;
+  const cloudIsEmpty = cloudReadActive && cloudRecords !== null && cloudRecords.length === 0;
 
   // Unique neighborhoods list derived from active municipality scope
   const availableNeighborhoods = useMemo(() => {
@@ -458,18 +472,22 @@ export default function App() {
   };
 
   // CRUD Handlers
-  const handleAddRecord = async (newRecord: FieldRecord) => {
-    // Store local image preview separately so base64 blobs are never sent to Firestore
-    if (newRecord.beforeImage && newRecord.beforeImage.startsWith('data:')) {
+  const handleAddRecord = async (newRecord: FieldRecord): Promise<{ savedToCloud: boolean }> => {
+    const beforeDataUrl =
+      newRecord.beforeImage && newRecord.beforeImage.startsWith('data:')
+        ? newRecord.beforeImage
+        : undefined;
+
+    if (beforeDataUrl) {
       setPhotoOverrides((prev) => ({
         ...prev,
-        [newRecord.id]: { ...prev[newRecord.id], beforeImage: newRecord.beforeImage },
+        [newRecord.id]: { ...prev[newRecord.id], beforeImage: beforeDataUrl },
       }));
     }
 
     if (cloudMode && user) {
       try {
-        await createFieldRecordInCloud(newRecord, user.uid, actorName);
+        await createFieldRecordInCloud(newRecord, user.uid, actorName, beforeDataUrl);
         if (
           filters.municipality !== 'الكل' &&
           filters.municipality !== newRecord.municipality
@@ -481,10 +499,35 @@ export default function App() {
           }));
         }
         showToast(`تم حفظ الرصد ${newRecord.code} في قاعدة البيانات السحابية`);
+        return { savedToCloud: true };
       } catch {
         showToast('تعذر حفظ البلاغ في قاعدة البيانات. تحقق من الصلاحيات.', 'err');
+        return { savedToCloud: false };
       }
-      return;
+    }
+
+    // Citizen public submission directly to Firestore without Google Sign-In
+    if (cloudReadActive) {
+      try {
+        await createCitizenReportInCloud(newRecord, beforeDataUrl);
+        if (
+          filters.municipality !== 'الكل' &&
+          filters.municipality !== newRecord.municipality
+        ) {
+          setFilters((prev) => ({
+            ...prev,
+            municipality: newRecord.municipality,
+            neighborhood: 'الكل',
+          }));
+        }
+        showToast(`تم إرسال البلاغ ${newRecord.code} وحفظه في قاعدة البيانات المركزية`);
+        return { savedToCloud: true };
+      } catch {
+        // Graceful fallback to local storage so citizen report is never lost
+        setLocalRecords((prev) => [newRecord, ...prev]);
+        showToast('تعذر الإرسال السحابي حالياً، تم حفظ البلاغ محلياً على جهازك.', 'err');
+        return { savedToCloud: false };
+      }
     }
 
     setLocalRecords((prev) => [newRecord, ...prev]);
@@ -505,6 +548,7 @@ export default function App() {
       }));
     }
     showToast(`تم تسجيل الرصد ${newRecord.code} محلياً`);
+    return { savedToCloud: false };
   };
 
   const handleUpdateStatus = async (id: string, newStatus: RecordStatus) => {
@@ -605,7 +649,38 @@ export default function App() {
     showToast('تم حفظ التعديلات والملاحظات محلياً');
   };
 
-  const handleUpdateImage = (id: string, which: 'before' | 'after', dataUrl: string) => {
+  const handleUpdateImage = async (
+    id: string,
+    which: 'before' | 'after',
+    dataUrl: string
+  ): Promise<void> => {
+    const target = records.find((r) => r.id === id);
+
+    if (cloudMode && user) {
+      if (target && !isAdmin && target.status === 'completed') {
+        showToast('السجل المكتمل مؤرشَف ولا يمكن تعديل صوره إلا من طرف مشرف الولاية.', 'err');
+        return;
+      }
+      setPhotoOverrides((prev) => ({
+        ...prev,
+        [id]: {
+          ...prev[id],
+          ...(which === 'before' ? { beforeImage: dataUrl } : { afterImage: dataUrl }),
+        },
+      }));
+      try {
+        await saveFieldMediaInCloud(id, which, dataUrl);
+        showToast(
+          which === 'after'
+            ? 'تم حفظ صورة ما بعد العملية في قاعدة البيانات — تظهر الآن للمواطن عند التتبع'
+            : 'تم حفظ صورة ما قبل التدخل في قاعدة البيانات السحابية'
+        );
+      } catch {
+        showToast('تعذر رفع الصورة لقاعدة البيانات. تحقق من الصلاحيات أو حجم الصورة.', 'err');
+      }
+      return;
+    }
+
     setPhotoOverrides((prev) => ({
       ...prev,
       [id]: {
@@ -613,22 +688,20 @@ export default function App() {
         ...(which === 'before' ? { beforeImage: dataUrl } : { afterImage: dataUrl }),
       },
     }));
-    if (!cloudMode) {
-      setLocalRecords((prev) =>
-        prev.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                ...(which === 'before' ? { beforeImage: dataUrl } : { afterImage: dataUrl }),
-                updatedAt: new Date().toISOString(),
-              }
-            : r
-        )
-      );
-    }
+    setLocalRecords((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              ...(which === 'before' ? { beforeImage: dataUrl } : { afterImage: dataUrl }),
+              updatedAt: new Date().toISOString(),
+            }
+          : r
+      )
+    );
     showToast(
-      cloudMode
-        ? 'تم حفظ معاينة الصورة محلياً على هذا الجهاز (لا تُرفع كملف Base64 لقاعدة البيانات)'
+      cloudReadActive
+        ? 'تم حفظ الصورة محلياً فقط. سجّل الدخول بحساب Google لمزامنتها مع صفحة التتبع للمواطن.'
         : 'تم إرفاق الصورة الميدانية وحفظها محلياً'
     );
   };
@@ -836,6 +909,11 @@ export default function App() {
                   <Cloud className="w-3.5 h-3.5 text-emerald-400" />
                   مزامنة سحابية نشطة
                 </>
+              ) : cloudReadActive ? (
+                <>
+                  <Cloud className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  عرض مباشر من القاعدة
+                </>
               ) : (
                 <>
                   <CloudOff className="w-3.5 h-3.5 text-[#D4AF37]" />
@@ -847,7 +925,9 @@ export default function App() {
           <div className="text-[10px] text-slate-400 truncate">
             {cloudMode
               ? `${actorName} · ${isAdmin ? 'مشرف الولاية' : 'عون ميداني'}`
-              : `نطاق المتابعة: ${filters.municipality === 'الكل' ? 'الولاية' : `بلدية ${filters.municipality}`}`}
+              : cloudReadActive
+                ? 'سجّل دخول Google لتفعيل الحفظ والتوثيق'
+                : `نطاق المتابعة: ${filters.municipality === 'الكل' ? 'الولاية' : `بلدية ${filters.municipality}`}`}
           </div>
         </div>
       </div>
@@ -867,6 +947,7 @@ export default function App() {
           onToggleTheme={toggleTheme}
           initialTrackCode={routeState.code}
           cloudMode={cloudMode}
+          cloudReadActive={cloudReadActive}
         />
         {toastMsg && (
           <div
@@ -1111,6 +1192,28 @@ export default function App() {
             </div>
           )}
 
+          {/* Local Preview Admin Banner when viewing live Firestore records */}
+          {!cloudMode && localAdminAuth && cloudReadActive && !presentationMode && (
+            <div className="bg-[#FDFBF5] border-b border-[#D4AF37]/40 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#231A0E]">
+              <span>
+                تعرض اللوحة حالياً البلاغات المباشرة من قاعدة البيانات. لتعديل الحالات وإضافة صور ما بعد العملية وحفظها للمواطن، سجّل الدخول السحابي.
+              </span>
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => void signInWithGoogle()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#231A0E] hover:bg-[#3A2B16] text-[#FCEAB0] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
+              >
+                {authBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
+                ) : (
+                  <LogIn className="w-3.5 h-3.5 text-[#D4AF37]" />
+                )}
+                دخول سحابي (Google)
+              </button>
+            </div>
+          )}
+
           {/* Clean Empty Cloud DB Notice */}
           {cloudIsEmpty && !presentationMode && (
             <div className="bg-[#FDFBF5] border-b border-[#E6D5A8] px-4 sm:px-6 py-2.5 text-xs text-[#231A0E]">
@@ -1272,6 +1375,7 @@ export default function App() {
                 onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
                 onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
                 onUpdateDetails={(id, updates) => void handleUpdateDetails(id, updates)}
+                onUpdateImage={handleUpdateImage}
                 onImportRecords={handleImportRecords}
                 onPrintReport={() => window.print()}
                 cloudMode={cloudMode}
@@ -1299,6 +1403,7 @@ export default function App() {
         onUpdateImage={handleUpdateImage}
         onDelete={(id) => void handleDeleteRecord(id)}
         cloudMode={cloudMode}
+        cloudReadActive={cloudReadActive}
         isAdmin={isAdmin}
         currentUserId={user?.uid || null}
       />
