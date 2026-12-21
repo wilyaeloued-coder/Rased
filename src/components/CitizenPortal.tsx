@@ -49,6 +49,7 @@ import {
   StatusText,
 } from './StatusIndicator';
 import { OfflineIndicator } from './OfflineIndicator';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface CitizenPortalProps {
   mode: 'report' | 'track';
@@ -174,18 +175,19 @@ export function CitizenPortal({
   }, [trackedCode, cloudReadActive]);
 
   const trackedRecord = useMemo(() => {
-    // Prefer fresh cloud record when available, keeping any instant local image preview
-    if (cloudTrackedRecord) {
-      if (localTrackedMatch && localTrackedMatch.id === cloudTrackedRecord.id) {
-        return {
-          ...cloudTrackedRecord,
-          ...(localTrackedMatch.beforeImage ? { beforeImage: localTrackedMatch.beforeImage } : {}),
-          ...(localTrackedMatch.afterImage ? { afterImage: localTrackedMatch.afterImage } : {}),
-        };
-      }
-      return cloudTrackedRecord;
+    // Prefer the newer record between live onSnapshot (localTrackedMatch) and direct query (cloudTrackedRecord)
+    if (localTrackedMatch && cloudTrackedRecord && localTrackedMatch.id === cloudTrackedRecord.id) {
+      const liveTs = new Date(localTrackedMatch.updatedAt).getTime() || 0;
+      const fetchedTs = new Date(cloudTrackedRecord.updatedAt).getTime() || 0;
+      const base = liveTs >= fetchedTs ? localTrackedMatch : cloudTrackedRecord;
+      return {
+        ...base,
+        ...(localTrackedMatch.beforeImage ? { beforeImage: localTrackedMatch.beforeImage } : {}),
+        ...(localTrackedMatch.afterImage ? { afterImage: localTrackedMatch.afterImage } : {}),
+      };
     }
-    return localTrackedMatch;
+    if (localTrackedMatch) return localTrackedMatch;
+    return cloudTrackedRecord;
   }, [cloudTrackedRecord, localTrackedMatch]);
 
   // Fetch before & after intervention photos from Firestore /media subcollection
@@ -403,6 +405,8 @@ export function CitizenPortal({
               </button>
             </nav>
 
+            <PWAInstallButton variant="header" />
+
             <button
               type="button"
               onClick={onToggleTheme}
@@ -424,6 +428,7 @@ export function CitizenPortal({
 
       {/* Main Content */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-5 sm:py-7 space-y-5">
+        <PWAInstallButton variant="banner" />
         {mode === 'report' ? (
           submittedRecord ? (
             /* Confirmation Card with Unique Tracking Number */

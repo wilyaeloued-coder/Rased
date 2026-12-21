@@ -152,9 +152,9 @@ export function AdminLoginView({
 
             <div className="bg-[#FDFBF5] border border-[#E6D5A8] rounded-xl px-3.5 py-2.5 text-[11px] text-slate-600 text-center">
               <ShieldCheck className="w-3.5 h-3.5 inline ml-1 text-[#D4AF37]" />
-              بيانات المعاينة المحلية: <strong dir="ltr">admin</strong> · <strong dir="ltr">admin</strong>
-              <div className="text-[10px] text-slate-500 mt-0.5">
-                التعديل السحابي الرسمي يتطلب تسجيل الدخول عبر Google.
+              بيانات المعاينة (قراءة فقط): <strong dir="ltr">admin</strong> · <strong dir="ltr">admin</strong>
+              <div className="text-[10px] text-amber-800 font-semibold mt-1">
+                لتحديث حالة البلاغات وإرفاق صور بعد العملية ومزامنتها للمواطن، استخدم زر الدخول بحساب Google أعلاه.
               </div>
             </div>
           </form>

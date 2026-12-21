@@ -27,6 +27,7 @@ import {
   FileSpreadsheet,
   Megaphone,
   Upload,
+  RefreshCw,
 } from 'lucide-react';
 import {
   MUNICIPALITIES,
@@ -600,6 +601,16 @@ export default function App() {
     return { savedToCloud: false };
   };
 
+  const isRecordInCloud = (id: string) =>
+    Boolean(cloudRecords?.some((r) => r.id === id));
+
+  const requireGoogleSyncToast = () => {
+    showToast(
+      'لحفظ التغييرات ومزامنتها مع المواطن في قاعدة البيانات، سجّل الدخول بحساب Google من الشريط العلوي.',
+      'err'
+    );
+  };
+
   const handleUpdateStatus = async (id: string, newStatus: RecordStatus) => {
     const target = records.find((r) => r.id === id);
     if (!target) return;
@@ -611,10 +622,15 @@ export default function App() {
       }
       try {
         await updateFieldRecordStatusInCloud(target, newStatus, user.uid, actorName);
-        showToast(`تم تحديث حالة ${target.code} إلى "${STATUS_LABELS[newStatus]}"`);
+        showToast(`تم تحديث حالة ${target.code} إلى "${STATUS_LABELS[newStatus]}" ومزامنتها للمواطن`);
       } catch {
         showToast('تعذر تحديث الحالة في قاعدة البيانات.', 'err');
       }
+      return;
+    }
+
+    if (isRecordInCloud(id)) {
+      requireGoogleSyncToast();
       return;
     }
 
@@ -631,7 +647,7 @@ export default function App() {
       target.code,
       `تغيير حالة السجل من "${STATUS_LABELS[target.status]}" إلى "${STATUS_LABELS[newStatus]}"`
     );
-    showToast('تم تحديث حالة التدخل الميداني');
+    showToast('تم تحديث حالة السجل محلياً');
   };
 
   const handleUpdateDetails = async (
@@ -654,10 +670,15 @@ export default function App() {
           user.uid,
           actorName
         );
-        showToast(`تم حفظ التوجيهات وتحديث السجل ${target.code} سحابياً`);
+        showToast(`تم حفظ التوجيهات وتحديث السجل ${target.code} ومزامنته للمواطن`);
       } catch {
         showToast('تعذر حفظ التعديلات في قاعدة البيانات. تحقق من الصلاحيات.', 'err');
       }
+      return;
+    }
+
+    if (isRecordInCloud(id)) {
+      requireGoogleSyncToast();
       return;
     }
 
@@ -702,13 +723,13 @@ export default function App() {
     id: string,
     which: 'before' | 'after',
     dataUrl: string
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     const target = records.find((r) => r.id === id);
 
     if (cloudMode && user) {
       if (target && !isAdmin && target.status === 'completed') {
         showToast('السجل المكتمل مؤرشَف ولا يمكن تعديل صوره إلا من طرف مشرف الولاية.', 'err');
-        return;
+        return false;
       }
       setPhotoOverrides((prev) => ({
         ...prev,
@@ -724,10 +745,16 @@ export default function App() {
             ? 'تم حفظ صورة ما بعد العملية في قاعدة البيانات — تظهر الآن للمواطن عند التتبع'
             : 'تم حفظ صورة ما قبل التدخل في قاعدة البيانات السحابية'
         );
+        return true;
       } catch {
         showToast('تعذر رفع الصورة لقاعدة البيانات. تحقق من الصلاحيات أو حجم الصورة.', 'err');
+        return false;
       }
-      return;
+    }
+
+    if (isRecordInCloud(id)) {
+      requireGoogleSyncToast();
+      return false;
     }
 
     setPhotoOverrides((prev) => ({
@@ -748,11 +775,8 @@ export default function App() {
           : r
       )
     );
-    showToast(
-      cloudReadActive
-        ? 'تم حفظ الصورة محلياً فقط. سجّل الدخول بحساب Google لمزامنتها مع صفحة التتبع للمواطن.'
-        : 'تم إرفاق الصورة الميدانية وحفظها محلياً'
-    );
+    showToast('تم إرفاق الصورة الميدانية وحفظها محلياً');
+    return true;
   };
 
   const handleDeleteRecord = async (id: string) => {
@@ -767,6 +791,11 @@ export default function App() {
       } catch {
         showToast('تعذر حذف السجل. الحذف متاح للمشرف أو لمنشئ البلاغ قبل إغلاقه.', 'err');
       }
+      return;
+    }
+
+    if (isRecordInCloud(id)) {
+      requireGoogleSyncToast();
       return;
     }
 
@@ -1243,22 +1272,23 @@ export default function App() {
 
           {/* Local Preview Admin Banner when viewing live Firestore records */}
           {!cloudMode && localAdminAuth && cloudReadActive && !presentationMode && (
-            <div className="bg-[#FDFBF5] border-b border-[#D4AF37]/40 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#231A0E]">
-              <span>
-                تعرض اللوحة حالياً البلاغات المباشرة من قاعدة البيانات. لتعديل الحالات وإضافة صور ما بعد العملية وحفظها للمواطن، سجّل الدخول السحابي.
+            <div className="bg-[#FDFBF5] border-b-2 border-[#D4AF37] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#231A0E]">
+              <span className="font-semibold">
+                <strong className="text-[#9A7418]">وضع قراءة فقط:</strong>{' '}
+                تظهر البلاغات الواردة من المواطنين مباشرة، لكن لتعديل الحالة وإضافة التوجيهات أو صور ما بعد العملية ومزامنتها للمواطن، سجّل الدخول بحساب Google.
               </span>
               <button
                 type="button"
                 disabled={authBusy}
                 onClick={() => void signInWithGoogle()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#231A0E] hover:bg-[#3A2B16] text-[#FCEAB0] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#231A0E] hover:bg-[#3A2B16] text-[#FCEAB0] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
               >
                 {authBusy ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
                 ) : (
                   <LogIn className="w-3.5 h-3.5 text-[#D4AF37]" />
                 )}
-                دخول سحابي (Google)
+                دخول سحابي (Google) لتفعيل المزامنة
               </button>
             </div>
           )}
@@ -1382,9 +1412,20 @@ export default function App() {
                   </button>
                 )}
 
-                <div className="mr-auto hidden xl:flex items-center gap-2 text-xs text-slate-500 tabular-nums">
-                  <span>السجلات المعروضة:</span>
-                  <strong className="text-[#231A0E]">{filteredRecords.length}</strong>
+                <div className="mr-auto flex items-center gap-3 text-xs text-slate-500 tabular-nums">
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-[#FDFBF5] text-slate-700 font-semibold cursor-pointer"
+                    title="تحديث البيانات المباشرة"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <span className="hidden sm:inline">تحديث</span>
+                  </button>
+                  <div className="hidden xl:flex items-center gap-1.5">
+                    <span>السجلات المعروضة:</span>
+                    <strong className="text-[#231A0E]">{filteredRecords.length}</strong>
+                  </div>
                 </div>
               </div>
             </div>

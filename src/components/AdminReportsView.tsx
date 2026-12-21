@@ -44,7 +44,7 @@ interface AdminReportsViewProps {
     id: string,
     updates: { status?: RecordStatus; notes?: string; assignedTeam?: string }
   ) => void;
-  onUpdateImage?: (id: string, which: 'before' | 'after', dataUrl: string) => Promise<void> | void;
+  onUpdateImage?: (id: string, which: 'before' | 'after', dataUrl: string) => Promise<boolean | void> | boolean | void;
   onImportRecords: (incoming: FieldRecord[], mode: 'merge' | 'replace') => void;
   onPrintReport: () => void;
   cloudMode: boolean;

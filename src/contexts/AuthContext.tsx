@@ -142,6 +142,13 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         // User intentionally closed popup — no harsh error banner
+      } else if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : '';
+        setAuthError(
+          `النطاق (${host}) غير مضاف في النطاقات المصرّح بها داخل إعدادات Firebase Authentication. يرجى إضافته في Authorized domains لتفعيل الدخول السحابي.`
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setAuthError('قام المتصفح بحظر نافذة تسجيل الدخول. يرجى السماح بالنوافذ المنبثقة ثم المحاولة مجدداً.');
       } else if (code === 'auth/network-request-failed') {
         setAuthError('تعذر الاتصال بخدمة المصادقة. تحقق من اتصال الإنترنت وحاول مجدداً.');
       } else {

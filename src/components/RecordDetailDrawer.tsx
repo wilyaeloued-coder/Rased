@@ -46,7 +46,7 @@ interface RecordDetailDrawerProps {
     id: string,
     updates: { status?: RecordStatus; notes?: string; assignedTeam?: string }
   ) => void;
-  onUpdateImage: (id: string, which: 'before' | 'after', dataUrl: string) => Promise<void> | void;
+  onUpdateImage: (id: string, which: 'before' | 'after', dataUrl: string) => Promise<boolean | void> | boolean | void;
   onDelete: (id: string) => void;
   cloudMode?: boolean;
   cloudReadActive?: boolean;
@@ -175,9 +175,11 @@ export function RecordDetailDrawer({
     setUploadingSlot(which);
     try {
       const compressed = await compressImageForCloud(file);
-      if (which === 'before') setCloudBeforeUrl(compressed);
-      else setCloudAfterUrl(compressed);
-      await onUpdateImage(record.id, which, compressed);
+      const ok = await onUpdateImage(record.id, which, compressed);
+      if (ok !== false) {
+        if (which === 'before') setCloudBeforeUrl(compressed);
+        else setCloudAfterUrl(compressed);
+      }
     } catch (err) {
       setPhotoError(
         err instanceof Error ? err.message : 'تعذر ضغط أو رفع الصورة الميدانية.'
