@@ -23,6 +23,17 @@
           var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (dark) document.documentElement.classList.add('dark');
         } catch (e) {}
+        window.__deferredPWAInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', function (e) {
+          e.preventDefault();
+          window.__deferredPWAInstallPrompt = e;
+          window.dispatchEvent(new Event('rasd:pwa-prompt-ready'));
+        });
+        window.addEventListener('appinstalled', function () {
+          window.__deferredPWAInstallPrompt = null;
+          window.__pwaInstalled = true;
+          window.dispatchEvent(new Event('rasd:pwa-installed'));
+        });
       })();
     </script>
     <meta name="mobile-web-app-capable" content="yes" />

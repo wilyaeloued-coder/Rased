@@ -5,14 +5,31 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+interface WindowWithPWA extends Window {
+  __deferredPWAInstallPrompt?: BeforeInstallPromptEvent | null;
+  __pwaInstalled?: boolean;
+}
+
 export function usePWAInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return (window as WindowWithPWA).__deferredPWAInstallPrompt || null;
+  });
+  const [isInstalled, setIsInstalled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      Boolean((window as WindowWithPWA).__pwaInstalled) ||
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+    );
+  });
   const [isIOS, setIsIOS] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
   useEffect(() => {
+    const win = window as WindowWithPWA;
     const isStandalone =
+      Boolean(win.__pwaInstalled) ||
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
     setIsInstalled(isStandalone);
@@ -20,30 +37,51 @@ export function usePWAInstall() {
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
 
+    // Sync any prompt captured early in index.html before React mounted
+    if (win.__deferredPWAInstallPrompt) {
+      setDeferredPrompt(win.__deferredPWAInstallPrompt);
+    }
+
+    const syncPromptReady = () => {
+      setDeferredPrompt(win.__deferredPWAInstallPrompt || null);
+    };
+
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const evt = e as BeforeInstallPromptEvent;
+      win.__deferredPWAInstallPrompt = evt;
+      setDeferredPrompt(evt);
     };
 
     const handleAppInstalled = () => {
+      win.__deferredPWAInstallPrompt = null;
+      win.__pwaInstalled = true;
       setIsInstalled(true);
       setDeferredPrompt(null);
       setShowIOSGuide(false);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('rasd:pwa-prompt-ready', syncPromptReady);
     window.addEventListener('appinstalled', handleAppInstalled);
+    window.addEventListener('rasd:pwa-installed', handleAppInstalled);
+
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('rasd:pwa-prompt-ready', syncPromptReady);
       window.removeEventListener('appinstalled', handleAppInstalled);
+      window.removeEventListener('rasd:pwa-installed', handleAppInstalled);
     };
   }, []);
 
   const promptInstall = async (): Promise<'installed' | 'dismissed' | 'ios' | 'unavailable'> => {
     if (isInstalled) return 'installed';
-    if (deferredPrompt) {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
+    const win = window as WindowWithPWA;
+    const promptEvent = deferredPrompt || win.__deferredPWAInstallPrompt || null;
+    if (promptEvent) {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      win.__deferredPWAInstallPrompt = null;
       setDeferredPrompt(null);
       return choice.outcome === 'accepted' ? 'installed' : 'dismissed';
     }
@@ -56,6 +94,7 @@ export function usePWAInstall() {
 
   return {
     canInstall: !isInstalled && (Boolean(deferredPrompt) || isIOS),
+    hasNativePrompt: Boolean(deferredPrompt),
     isInstalled,
     isIOS,
     showIOSGuide,
