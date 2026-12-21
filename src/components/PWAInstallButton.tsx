@@ -59,12 +59,12 @@ export function PWAInstallButton({ variant = 'sidebar' }: PWAInstallButtonProps)
           type="button"
           disabled={installing}
           onClick={() => void handleClick()}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/40 text-[#FCEAB0] text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/25 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
         >
           {installing ? (
-            <Loader2 className="w-4 h-4 text-[#D4AF37] animate-spin shrink-0" />
+            <Loader2 className="w-4 h-4 text-emerald-200 animate-spin shrink-0" />
           ) : (
-            <Download className="w-4 h-4 text-[#D4AF37] shrink-0" />
+            <Download className="w-4 h-4 text-emerald-200 shrink-0" />
           )}
           <span>تثبيت المنصة كتطبيق</span>
         </button>
@@ -75,7 +75,7 @@ export function PWAInstallButton({ variant = 'sidebar' }: PWAInstallButtonProps)
           type="button"
           disabled={installing}
           onClick={() => void handleClick()}
-          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#D4AF37] hover:bg-[#B89628] text-[#231A0E] text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-white hover:bg-emerald-50 text-[#004B27] text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-60 shadow-xs"
           aria-label="تثبيت التطبيق على الهاتف"
           title="تثبيت تطبيق رصد الوادي مباشرة على الهاتف"
         >
@@ -89,13 +89,13 @@ export function PWAInstallButton({ variant = 'sidebar' }: PWAInstallButtonProps)
       )}
 
       {variant === 'banner' && (
-        <div className="bg-white border border-[#D4AF37]/60 rounded-2xl p-3.5 sm:p-4 shadow-sm flex items-center justify-between gap-3">
+        <div className="bg-white border border-[#006233]/60 rounded-2xl p-3.5 sm:p-4 shadow-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#231A0E] text-[#D4AF37] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#004B27] text-white flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="font-display text-xs sm:text-sm font-extrabold text-[#231A0E] truncate">
+              <div className="font-display text-xs sm:text-sm font-extrabold text-[#004B27] truncate">
                 ثبّت تطبيق رصد الوادي على هاتفك
               </div>
               <div className="text-[11px] text-slate-600 leading-snug mt-0.5">
@@ -111,7 +111,7 @@ export function PWAInstallButton({ variant = 'sidebar' }: PWAInstallButtonProps)
               type="button"
               disabled={installing}
               onClick={() => void handleClick()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D4AF37] hover:bg-[#B89628] text-[#231A0E] text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#006233] hover:bg-[#004B27] text-white text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-60"
             >
               {installing ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -134,19 +134,19 @@ export function PWAInstallButton({ variant = 'sidebar' }: PWAInstallButtonProps)
 
       {variant === 'floating' && (
         <div
-          className="fixed bottom-[72px] md:bottom-5 inset-x-3 md:inset-x-auto md:right-5 md:w-[370px] z-[900] no-print bg-[#231A0E] text-white border border-[#D4AF37]/60 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3"
+          className="fixed bottom-[72px] md:bottom-5 inset-x-3 md:inset-x-auto md:right-5 md:w-[370px] z-[900] no-print bg-[#004B27] text-white border border-white/20 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3"
           role="region"
           aria-label="تثبيت التطبيق"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F0D06B] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 text-white flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <div className="font-display text-xs font-extrabold text-white truncate">
                 تثبيت تطبيق رصد الوادي
               </div>
-              <div className="text-[10px] text-[#FCEAB0]/90 leading-snug mt-0.5 truncate">
+              <div className="text-[10px] text-slate-300 leading-snug mt-0.5 truncate">
                 {hasNativePrompt
                   ? 'جاهز للتثبيت المباشر على هاتفك'
                   : 'أضف التطبيق إلى شاشتك الرئيسية'}
@@ -159,7 +159,7 @@ export function PWAInstallButton({ variant = 'sidebar' }: PWAInstallButtonProps)
               type="button"
               disabled={installing}
               onClick={() => void handleClick()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D4AF37] hover:bg-[#B89628] text-[#231A0E] text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#006233] hover:bg-[#004B27] text-white text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-60"
             >
               {installing ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -171,7 +171,7 @@ export function PWAInstallButton({ variant = 'sidebar' }: PWAInstallButtonProps)
             <button
               type="button"
               onClick={handleDismiss}
-              className="p-1.5 rounded-lg text-amber-100/70 hover:bg-white/10 cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:bg-white/10 cursor-pointer"
               aria-label="إغلاق"
             >
               <X className="w-4 h-4" />
@@ -182,12 +182,12 @@ export function PWAInstallButton({ variant = 'sidebar' }: PWAInstallButtonProps)
 
       {(showIOSGuide || showManualGuide) && (
         <div
-          className="fixed inset-0 z-[1300] bg-[#110D07]/70 flex items-center justify-center p-4 no-print"
+          className="fixed inset-0 z-[1300] bg-[#06130C]/70 flex items-center justify-center p-4 no-print"
           role="dialog"
           aria-modal="true"
           aria-label="دليل تثبيت التطبيق على الهاتف"
         >
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-[#E6D5A8] text-[#231A0E] space-y-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-[#D7E2DC] text-[#004B27] space-y-4">
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-display text-base font-extrabold">
                 {showIOSGuide || isIOS
@@ -225,7 +225,7 @@ export function PWAInstallButton({ variant = 'sidebar' }: PWAInstallButtonProps)
               <ol className="text-xs text-slate-700 space-y-2.5 leading-relaxed list-decimal pr-4">
                 <li>
                   افتح الرابط عبر <strong>Google Chrome</strong> واضغط على قائمة المتصفح{' '}
-                  <MoreVertical className="w-3.5 h-3.5 inline mx-0.5 text-[#9A7418]" /> أعلى
+                  <MoreVertical className="w-3.5 h-3.5 inline mx-0.5 text-[#006233]" /> أعلى
                   أو أسفل الشاشة.
                 </li>
                 <li>
@@ -244,7 +244,7 @@ export function PWAInstallButton({ variant = 'sidebar' }: PWAInstallButtonProps)
                 setShowIOSGuide(false);
                 setShowManualGuide(false);
               }}
-              className="w-full py-2.5 rounded-xl bg-[#231A0E] text-white text-xs font-bold cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#004B27] text-white text-xs font-bold cursor-pointer"
             >
               فهمت
             </button>

@@ -14,12 +14,12 @@ export function ElOuedEmblem({
   const isLight = variant === 'light';
   const isPrint = variant === 'print';
 
-  const bgFill = isPrint ? '#231A0E' : isLight ? '#F8F1DF' : '#231A0E';
-  const borderColor = '#D4AF37';
-  const domePrimary = isLight ? '#231A0E' : '#FFFFFF';
-  const domeSecondary = isLight ? '#1E293B' : '#E6D5A8';
-  const palmColor = '#16A34A';
-  const duneColor = '#D4AF37';
+  const bgFill = isPrint ? '#004B27' : isLight ? '#F4F7F5' : '#004B27';
+  const borderColor = isLight ? '#006233' : '#FFFFFF';
+  const domePrimary = isLight ? '#004B27' : '#FFFFFF';
+  const domeSecondary = isLight ? '#3E5E4E' : '#D7E2DC';
+  const palmColor = '#006233';
+  const duneColor = isLight ? '#006233' : '#D21034';
 
   return (
     <svg
@@ -48,8 +48,8 @@ export function ElOuedEmblem({
         strokeOpacity="0.35"
         strokeWidth="1.2"
       />
-      {/* Top Crescent/Star dot motif */}
-      <circle cx="32" cy="14" r="2" fill={borderColor} />
+      {/* Official Algerian crimson star dot motif */}
+      <circle cx="32" cy="14" r="2.6" fill="#D21034" />
 
       {/* Three El Oued Souf Domes (مدينة الألف قبة وقبة) */}
       {/* Left smaller dome */}

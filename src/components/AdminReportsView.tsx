@@ -221,7 +221,7 @@ export function AdminReportsView({
         setCatFilter('all');
         setStatusFilter('all');
       },
-      tone: 'text-[#231A0E]',
+      tone: 'text-[#004B27]',
     },
     {
       key: 'cleanliness',
@@ -284,11 +284,11 @@ export function AdminReportsView({
       {/* Header & Direct Export/Import Actions */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#231A0E]">
+          <h2 className="font-display text-lg font-bold text-[#004B27]">
             إدارة البلاغات والتقارير
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            اضغط على أي بطاقة إحصائية بالأعلى لتصفية الجدول فوراً · المعروض حالياً: <strong className="tabular-nums text-[#231A0E]">{filtered.length}</strong> بلاغ
+            اضغط على أي بطاقة إحصائية بالأعلى لتصفية الجدول فوراً · المعروض حالياً: <strong className="tabular-nums text-[#004B27]">{filtered.length}</strong> بلاغ
           </p>
         </div>
 
@@ -311,7 +311,7 @@ export function AdminReportsView({
               exportRecordsAsJSON(records);
               setFeedback({ kind: 'ok', text: 'تم حفظ نسخة احتياطية كاملة بصيغة JSON.' });
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[#231A0E] text-xs font-bold whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[#004B27] text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             حفظ JSON
@@ -332,7 +332,7 @@ export function AdminReportsView({
           <button
             type="button"
             onClick={onPrintReport}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#D4AF37] hover:bg-[#B89628] text-[#231A0E] text-xs font-extrabold whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#006233] hover:bg-[#004B27] text-white text-xs font-extrabold whitespace-nowrap cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             طباعة تقرير A4
@@ -366,15 +366,15 @@ export function AdminReportsView({
               onClick={card.onClick}
               className={`text-right rounded-xl p-3 border transition-all cursor-pointer ${
                 card.active
-                  ? 'bg-[#231A0E] text-white border-[#D4AF37] shadow-sm'
-                  : 'bg-white border-slate-200 hover:border-[#D4AF37]'
+                  ? 'bg-[#004B27] text-white border-[#006233] shadow-sm'
+                  : 'bg-white border-slate-200 hover:border-[#006233]'
               }`}
             >
               <div className="flex items-center justify-between gap-1 mb-1">
-                <span className={`text-[11px] font-semibold ${card.active ? 'text-[#D4AF37]' : 'text-slate-600'}`}>
+                <span className={`text-[11px] font-semibold ${card.active ? 'text-[#006233]' : 'text-slate-600'}`}>
                   {card.label}
                 </span>
-                <Icon className={`w-3.5 h-3.5 ${card.active ? 'text-[#D4AF37]' : card.tone}`} />
+                <Icon className={`w-3.5 h-3.5 ${card.active ? 'text-[#006233]' : card.tone}`} />
               </div>
               <div className={`font-display text-xl font-extrabold tabular-nums ${card.active ? 'text-white' : card.tone}`}>
                 {card.value}
@@ -394,7 +394,7 @@ export function AdminReportsView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="بحث برمز التتبع، الوصف، الحي، الفرقة..."
-              className="w-full pr-9 pl-3 py-2 rounded-lg border border-slate-300 bg-[#FDFBF5] focus:bg-white text-xs"
+              className="w-full pr-9 pl-3 py-2 rounded-lg border border-slate-300 bg-[#EDF2EF] focus:bg-white text-xs"
             />
           </div>
 
@@ -498,7 +498,7 @@ export function AdminReportsView({
           <div className="hidden md:block bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-right text-sm">
-                <thead className="bg-[#FDFBF5] border-b border-slate-200 text-xs font-bold text-slate-600">
+                <thead className="bg-[#EDF2EF] border-b border-slate-200 text-xs font-bold text-slate-600">
                   <tr>
                     <th className="py-3 px-4 whitespace-nowrap">رقم التتبع</th>
                     <th className="py-3 px-4 whitespace-nowrap">النوع</th>
@@ -518,7 +518,7 @@ export function AdminReportsView({
                           <button
                             type="button"
                             onClick={() => onSelectRecord(rec)}
-                            className="font-mono text-xs font-extrabold text-[#231A0E] hover:text-[#9A7418] tabular-nums cursor-pointer"
+                            className="font-mono text-xs font-extrabold text-[#004B27] hover:text-[#006233] tabular-nums cursor-pointer"
                           >
                             {rec.code}
                           </button>
@@ -575,7 +575,7 @@ export function AdminReportsView({
                             <button
                               type="button"
                               onClick={() => onSelectRecord(rec)}
-                              className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 hover:text-[#231A0E] cursor-pointer"
+                              className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 hover:text-[#004B27] cursor-pointer"
                               title="فتح التفاصيل الكاملة"
                               aria-label="فتح التفاصيل الكاملة"
                             >
@@ -601,7 +601,7 @@ export function AdminReportsView({
                   className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-extrabold text-[#231A0E] tabular-nums">
+                    <span className="font-mono text-xs font-extrabold text-[#004B27] tabular-nums">
                       {rec.code}
                     </span>
                     <StatusText status={rec.status} />
@@ -641,7 +641,7 @@ export function AdminReportsView({
                       <button
                         type="button"
                         onClick={() => onSelectRecord(rec)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#231A0E] text-white text-xs font-bold cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#004B27] text-white text-xs font-bold cursor-pointer"
                       >
                         التفاصيل
                       </button>
@@ -657,15 +657,15 @@ export function AdminReportsView({
       {/* Quick Admin Note / Team Directive Modal */}
       {noteModalRecord && (
         <div
-          className="fixed inset-0 z-[1200] bg-[#110D07]/70 flex items-center justify-center p-4 no-print"
+          className="fixed inset-0 z-[1200] bg-[#06130C]/70 flex items-center justify-center p-4 no-print"
           role="dialog"
           aria-modal="true"
         >
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
-            <div className="bg-[#231A0E] text-white px-5 py-3.5 flex items-center justify-between">
+            <div className="bg-[#004B27] text-white px-5 py-3.5 flex items-center justify-between">
               <div>
                 <h3 className="font-display text-sm font-bold">ملاحظة إدارية / توجيه للفرقة</h3>
-                <div className="font-mono text-[11px] text-[#D4AF37]">{noteModalRecord.code}</div>
+                <div className="font-mono text-[11px] text-[#006233]">{noteModalRecord.code}</div>
               </div>
               <button
                 type="button"
@@ -712,11 +712,11 @@ export function AdminReportsView({
                     صورة المكان بعد العملية (اختياري)
                   </label>
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-[#D4AF37]/70 bg-[#FDFBF5] hover:bg-[#F3EFE3] text-xs font-bold text-[#231A0E] cursor-pointer">
+                    <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-[#006233]/70 bg-[#EDF2EF] hover:bg-[#D7E2DC] text-xs font-bold text-[#004B27] cursor-pointer">
                       {compressingAfter ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#006233]" />
                       ) : (
-                        <Camera className="w-3.5 h-3.5 text-[#D4AF37]" />
+                        <Camera className="w-3.5 h-3.5 text-[#006233]" />
                       )}
                       {compressingAfter
                         ? 'جاري ضغط الصورة...'
@@ -737,7 +737,7 @@ export function AdminReportsView({
                         <img
                           src={afterPhotoDraft}
                           alt="معاينة صورة بعد العملية"
-                          className="w-16 h-14 object-cover rounded-lg border border-[#E6D5A8]"
+                          className="w-16 h-14 object-cover rounded-lg border border-[#D7E2DC]"
                         />
                         <button
                           type="button"
@@ -769,9 +769,9 @@ export function AdminReportsView({
                   type="button"
                   disabled={savingNote || compressingAfter}
                   onClick={() => void handleSaveNote()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#231A0E] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#004B27] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
-                  {savingNote && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />}
+                  {savingNote && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#006233]" />}
                   حفظ التوجيه
                 </button>
               </div>
@@ -783,12 +783,12 @@ export function AdminReportsView({
       {/* Import Merge vs Replace Choice Modal */}
       {pendingImport && (
         <div
-          className="fixed inset-0 z-[1200] bg-[#110D07]/70 flex items-center justify-center p-4 no-print"
+          className="fixed inset-0 z-[1200] bg-[#06130C]/70 flex items-center justify-center p-4 no-print"
           role="dialog"
           aria-modal="true"
         >
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 space-y-4">
-            <h3 className="font-display text-base font-extrabold text-[#231A0E]">
+            <h3 className="font-display text-base font-extrabold text-[#004B27]">
               استرجاع بيانات JSON ({pendingImport.length} بلاغ)
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed">
@@ -802,7 +802,7 @@ export function AdminReportsView({
                   setPendingImport(null);
                   setFeedback({ kind: 'ok', text: `تم دمج ${pendingImport.length} سجل بنجاح.` });
                 }}
-                className="py-2.5 px-3 rounded-xl bg-[#231A0E] text-white text-xs font-bold cursor-pointer"
+                className="py-2.5 px-3 rounded-xl bg-[#004B27] text-white text-xs font-bold cursor-pointer"
               >
                 دمج مع الحالية
               </button>
@@ -813,7 +813,7 @@ export function AdminReportsView({
                   setPendingImport(null);
                   setFeedback({ kind: 'ok', text: `تم استبدال القائمة بـ ${pendingImport.length} سجل.` });
                 }}
-                className="py-2.5 px-3 rounded-xl bg-[#D4AF37] text-[#231A0E] text-xs font-extrabold cursor-pointer"
+                className="py-2.5 px-3 rounded-xl bg-[#006233] text-white text-xs font-extrabold cursor-pointer"
               >
                 استبدال الكل
               </button>

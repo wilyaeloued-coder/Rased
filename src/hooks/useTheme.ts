@@ -26,7 +26,7 @@ export function useTheme() {
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isDark ? '#110D07' : '#231A0E');
+      metaTheme.setAttribute('content', isDark ? '#04120B' : '#004B27');
     }
 
     try {

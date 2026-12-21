@@ -367,9 +367,10 @@ export function CitizenPortal({
   };
 
   return (
-    <div className="no-print min-h-screen bg-[#FBF7EE] text-[#231A0E] flex flex-col pb-20 md:pb-8">
-      {/* Top Heritage Header */}
-      <header className="sticky top-0 z-30 bg-[#231A0E] text-white border-b border-[#D4AF37]/30">
+    <div className="no-print eloued-bg-surface min-h-screen bg-[#F4F7F5] text-[#004B27] flex flex-col pb-20 md:pb-8">
+      {/* Official Algerian Identity Header */}
+      <header className="sticky top-0 z-30 bg-[#004B27] text-white shadow-md">
+        <div className="algeria-tricolor-rule w-full" />
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <ElOuedEmblem className="w-10 h-10 shrink-0" variant="dark" />
@@ -377,8 +378,8 @@ export function CitizenPortal({
               <div className="font-display text-base sm:text-lg font-extrabold leading-none truncate">
                 رصد الوادي
               </div>
-              <div className="text-[11px] text-[#D4AF37] font-semibold mt-1 truncate">
-                بوابة المواطن والمراقب الميداني — ولاية الوادي
+              <div className="text-[11px] text-emerald-200 font-semibold mt-1 truncate">
+                بوابة المواطن — ولاية الوادي
               </div>
             </div>
           </div>
@@ -391,8 +392,8 @@ export function CitizenPortal({
                 onClick={() => onSwitchMode('report')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                   mode === 'report'
-                    ? 'bg-[#D4AF37] text-[#231A0E]'
-                    : 'text-amber-50/90 hover:text-white'
+                    ? 'bg-white text-[#004B27]'
+                    : 'text-slate-200 hover:text-white'
                 }`}
               >
                 <PlusCircle className="w-3.5 h-3.5" />
@@ -403,8 +404,8 @@ export function CitizenPortal({
                 onClick={() => onSwitchMode('track')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                   mode === 'track'
-                    ? 'bg-[#D4AF37] text-[#231A0E]'
-                    : 'text-amber-100/80 hover:text-white'
+                    ? 'bg-white text-[#004B27]'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <ClipboardCheck className="w-3.5 h-3.5" />
@@ -422,9 +423,9 @@ export function CitizenPortal({
               title={isDark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
             >
               {isDark ? (
-                <Sun className="w-4 h-4 text-[#F0D06B]" />
+                <Sun className="w-4 h-4 text-white" />
               ) : (
-                <Moon className="w-4 h-4 text-[#D4AF37]" />
+                <Moon className="w-4 h-4 text-emerald-200" />
               )}
             </button>
           </div>
@@ -435,39 +436,70 @@ export function CitizenPortal({
 
       {/* Main Content */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-5 sm:py-7 space-y-5">
+        {/* El Oued Province Panoramic Banner */}
+        <section
+          aria-label="هوية ولاية الوادي"
+          className="relative rounded-2xl overflow-hidden shadow-md border border-[#D7E2DC] h-32 sm:h-40 flex items-end"
+        >
+          <img
+            src={
+              isDark
+                ? '/src/assets/images/eloued_oasis_night_1797862802524.jpg'
+                : '/src/assets/images/eloued_dunes_domes_hero_1797862801263.jpg'
+            }
+            alt="مدينة الوادي — مدينة الألف قبة وقبة"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#004B27]/90 via-[#004B27]/50 to-transparent" />
+          <div className="relative z-10 w-full px-5 pb-4 pt-6 flex flex-col sm:flex-row sm:items-end justify-between gap-2 text-white">
+            <div>
+              <div className="text-[11px] font-semibold text-emerald-100">
+                الجمهورية الجزائرية الديمقراطية الشعبية
+              </div>
+              <h2 className="font-display text-lg sm:text-xl font-extrabold leading-tight mt-0.5">
+                ولاية الوادي — مدينة الألف قبة وقبة
+              </h2>
+            </div>
+            <div className="text-[11px] text-white/90 font-semibold">
+              منصة التبليغ والمتابعة الميدانية (22 بلدية)
+            </div>
+          </div>
+        </section>
+
         {mode === 'report' ? (
           submittedRecord ? (
             /* Confirmation Card with Unique Tracking Number */
-            <div className="bg-white border border-[#E6D5A8] rounded-2xl shadow-lg p-6 sm:p-8 text-center space-y-5">
+            <div className="bg-white border border-[#D7E2DC] rounded-2xl shadow-lg p-6 sm:p-8 text-center space-y-5">
               <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#16A34A] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-9 h-9" />
               </div>
 
               <div className="space-y-1.5">
-                <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#231A0E]">
+                <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#004B27]">
                   تم استلام بلاغك بنجاح
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
                   احتفظ برقم التتبع التالي لمتابعة حالة المعالجة وتوجيهات الفرقة الميدانية ببلدية {submittedRecord.municipality}.
                 </p>
-                <p className="text-[11px] font-semibold text-[#9A7418]">
+                <p className="text-[11px] font-semibold text-[#006233]">
                   {submittedToCloud
                     ? 'تم حفظ البلاغ في قاعدة البيانات المركزية ويمكن تتبعه من أي جهاز.'
                     : 'تم حفظ البلاغ محلياً على هذا الجهاز لعدم توفر اتصال بقاعدة البيانات حالياً.'}
                 </p>
               </div>
 
-              <div className="inline-flex flex-col sm:flex-row items-center gap-3 bg-[#FDFBF5] border-2 border-dashed border-[#D4AF37] rounded-2xl px-6 py-4 mx-auto">
+              <div className="inline-flex flex-col sm:flex-row items-center gap-3 bg-[#EDF2EF] border-2 border-dashed border-[#006233] rounded-2xl px-6 py-4 mx-auto">
                 <div>
                   <div className="text-[11px] font-semibold text-slate-500">رقم التتبع الخاص بك</div>
-                  <div className="font-mono text-2xl sm:text-3xl font-extrabold text-[#231A0E] tracking-wider tabular-nums mt-0.5">
+                  <div className="font-mono text-2xl sm:text-3xl font-extrabold text-[#004B27] tracking-wider tabular-nums mt-0.5">
                     {submittedRecord.code}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleCopy(submittedRecord.code, 'confirm')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#231A0E] hover:bg-[#3A2B16] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#004B27] hover:bg-[#00391D] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
                 >
                   {copiedCode ? (
                     <>
@@ -476,7 +508,7 @@ export function CitizenPortal({
                     </>
                   ) : (
                     <>
-                      <Copy className="w-4 h-4 text-[#D4AF37]" />
+                      <Copy className="w-4 h-4 text-[#006233]" />
                       نسخ الرقم
                     </>
                   )}
@@ -492,7 +524,7 @@ export function CitizenPortal({
                     setSubmittedRecord(null);
                     onSwitchMode('track');
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#B89628] text-[#231A0E] text-sm font-extrabold cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#006233] hover:bg-[#004B27] text-white text-sm font-extrabold cursor-pointer"
                 >
                   تتبع بلاغي الآن
                   <ArrowLeft className="w-4 h-4" />
@@ -510,10 +542,10 @@ export function CitizenPortal({
             /* New Report Form */
             <form
               onSubmit={handleSubmit}
-              className="bg-white border border-[#E6D5A8] rounded-2xl shadow-sm overflow-hidden"
+              className="bg-white border border-[#D7E2DC] rounded-2xl shadow-sm overflow-hidden"
             >
-              <div className="px-5 sm:px-6 py-4 bg-[#FDFBF5] border-b border-[#E6D5A8]">
-                <h1 className="font-display text-lg sm:text-xl font-extrabold text-[#231A0E]">
+              <div className="px-5 sm:px-6 py-4 bg-[#EDF2EF] border-b border-[#D7E2DC]">
+                <h1 className="font-display text-lg sm:text-xl font-extrabold text-[#004B27]">
                   إرسال بلاغ ميداني جديد
                 </h1>
                 <p className="text-xs text-slate-600 mt-0.5">
@@ -533,7 +565,7 @@ export function CitizenPortal({
 
                 {/* 1. Category Icon Cards */}
                 <div className="space-y-2.5">
-                  <label className="block text-sm font-bold text-[#231A0E]">
+                  <label className="block text-sm font-bold text-[#004B27]">
                     1. اختر نوع البلاغ
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -557,7 +589,7 @@ export function CitizenPortal({
                             <Icon className="w-5 h-5" />
                           </div>
                           <div>
-                            <div className="font-display text-sm font-extrabold text-[#231A0E]">
+                            <div className="font-display text-sm font-extrabold text-[#004B27]">
                               {card.title}
                             </div>
                             <div className="text-[11px] text-slate-600 mt-0.5 leading-snug">
@@ -572,7 +604,7 @@ export function CitizenPortal({
 
                 {/* 2. Map Location Picker + GPS */}
                 <div className="space-y-3">
-                  <label className="block text-sm font-bold text-[#231A0E]">
+                  <label className="block text-sm font-bold text-[#004B27]">
                     2. حدد الموقع على الخريطة أو عبر GPS
                   </label>
                   <InteractiveMap
@@ -597,7 +629,7 @@ export function CitizenPortal({
                         onChange={(e) =>
                           handleMunicipalityChange(e.target.value as MunicipalityName)
                         }
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#006233]/40"
                       >
                         {MUNICIPALITIES.map((mun) => (
                           <option key={mun} value={mun}>
@@ -614,7 +646,7 @@ export function CitizenPortal({
                       <select
                         value={neighborhood}
                         onChange={(e) => setNeighborhood(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#006233]/40"
                         required
                       >
                         {municipalityNeighborhoods.map((n) => (
@@ -634,7 +666,7 @@ export function CitizenPortal({
                         value={street}
                         onChange={(e) => setStreet(e.target.value)}
                         placeholder="مثال: قرب المسجد أو المدرسة"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#006233]/40"
                       />
                     </div>
                   </div>
@@ -642,7 +674,7 @@ export function CitizenPortal({
 
                 {/* 3. Details & Priority */}
                 <div className="space-y-3">
-                  <label className="block text-sm font-bold text-[#231A0E]">
+                  <label className="block text-sm font-bold text-[#004B27]">
                     3. وصف البلاغ ودرجة الاستعجال
                   </label>
                   <input
@@ -650,7 +682,7 @@ export function CitizenPortal({
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="وصف مختصر (مثال: تراكم نفايات أمام المدخل الرئيسي لحي الرمال)"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40 focus:border-[#D4AF37]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#006233]/40 focus:border-[#006233]"
                     required
                   />
                   <textarea
@@ -658,7 +690,7 @@ export function CitizenPortal({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="تفاصيل إضافية اختيارية تساعد الفرقة الميدانية على سرعة التدخل..."
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#006233]/40"
                   />
 
                   <div className="grid grid-cols-3 gap-2 pt-1">
@@ -681,7 +713,7 @@ export function CitizenPortal({
                                 ? 'bg-[#DC2626] text-white border-[#DC2626]'
                                 : p.id === 'medium'
                                   ? 'bg-[#D97706] text-white border-[#D97706]'
-                                  : 'bg-[#231A0E] text-white border-[#231A0E]'
+                                  : 'bg-[#004B27] text-white border-[#004B27]'
                               : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                           }`}
                         >
@@ -694,15 +726,15 @@ export function CitizenPortal({
 
                 {/* 4. Photo Upload (Camera + Compression) */}
                 <div className="space-y-2.5">
-                  <label className="block text-sm font-bold text-[#231A0E]">
+                  <label className="block text-sm font-bold text-[#004B27]">
                     4. إرفاق صورة (اختياري — تُضغط تلقائياً لتسريع الإرسال)
                   </label>
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-dashed border-[#D4AF37]/60 bg-[#FDFBF5] hover:bg-[#F3EFE3] text-xs font-bold text-[#231A0E] cursor-pointer transition-colors">
+                    <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-dashed border-[#006233]/60 bg-[#EDF2EF] hover:bg-[#D7E2DC] text-xs font-bold text-[#004B27] cursor-pointer transition-colors">
                       {compressing ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" />
+                        <Loader2 className="w-4 h-4 animate-spin text-[#006233]" />
                       ) : (
-                        <Camera className="w-4 h-4 text-[#D4AF37]" />
+                        <Camera className="w-4 h-4 text-[#006233]" />
                       )}
                       {compressing
                         ? 'جاري ضغط الصورة...'
@@ -743,12 +775,12 @@ export function CitizenPortal({
                   <button
                     type="submit"
                     disabled={submitting || compressing}
-                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-[#231A0E] hover:bg-[#3A2B16] text-white text-sm font-extrabold shadow-md cursor-pointer disabled:opacity-60 transition-colors"
+                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-[#004B27] hover:bg-[#00391D] text-white text-sm font-extrabold shadow-md cursor-pointer disabled:opacity-60 transition-colors"
                   >
                     {submitting ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" />
+                      <Loader2 className="w-4 h-4 animate-spin text-[#006233]" />
                     ) : (
-                      <Send className="w-4 h-4 text-[#D4AF37]" />
+                      <Send className="w-4 h-4 text-[#006233]" />
                     )}
                     إرسال البلاغ وإصدار رقم التتبع
                   </button>
@@ -759,9 +791,9 @@ export function CitizenPortal({
         ) : (
           /* Track Report View */
           <div className="space-y-5">
-            <div className="bg-white border border-[#E6D5A8] rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="bg-white border border-[#D7E2DC] rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
               <div>
-                <h1 className="font-display text-lg sm:text-xl font-extrabold text-[#231A0E]">
+                <h1 className="font-display text-lg sm:text-xl font-extrabold text-[#004B27]">
                   تتبع حالة البلاغ
                 </h1>
                 <p className="text-xs text-slate-600 mt-0.5">
@@ -778,12 +810,12 @@ export function CitizenPortal({
                     onChange={(e) => setTrackInput(e.target.value)}
                     placeholder="مثال: CLN-W39-01"
                     dir="ltr"
-                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-300 bg-[#FDFBF5] focus:bg-white font-mono text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50"
+                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-300 bg-[#EDF2EF] focus:bg-white font-mono text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#006233]/50"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#B89628] text-[#231A0E] text-sm font-extrabold whitespace-nowrap cursor-pointer"
+                  className="px-6 py-2.5 rounded-xl bg-[#006233] hover:bg-[#004B27] text-white text-sm font-extrabold whitespace-nowrap cursor-pointer"
                 >
                   بحث عن البلاغ
                 </button>
@@ -805,7 +837,7 @@ export function CitizenPortal({
                       }}
                       className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] font-bold cursor-pointer transition-colors ${
                         trackedCode.toUpperCase() === sample.code.toUpperCase()
-                          ? 'bg-[#231A0E] text-[#D4AF37] border-[#231A0E]'
+                          ? 'bg-[#004B27] text-white border-[#004B27]'
                           : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
@@ -817,9 +849,9 @@ export function CitizenPortal({
             </div>
 
             {trackedCode && trackingLoading && !trackedRecord && (
-              <div className="bg-white border border-[#E6D5A8] rounded-2xl p-6 text-center space-y-2">
-                <Loader2 className="w-7 h-7 animate-spin text-[#D4AF37] mx-auto" />
-                <div className="font-display text-sm font-bold text-[#231A0E]">
+              <div className="bg-white border border-[#D7E2DC] rounded-2xl p-6 text-center space-y-2">
+                <Loader2 className="w-7 h-7 animate-spin text-[#006233] mx-auto" />
+                <div className="font-display text-sm font-bold text-[#004B27]">
                   جاري البحث عن البلاغ "{trackedCode}" في قاعدة البيانات...
                 </div>
               </div>
@@ -828,7 +860,7 @@ export function CitizenPortal({
             {trackedCode && !trackingLoading && !trackedRecord && (
               <div className="bg-white border border-amber-200 rounded-2xl p-6 text-center space-y-2">
                 <AlertCircle className="w-8 h-8 text-[#D97706] mx-auto" />
-                <div className="font-display text-sm font-bold text-[#231A0E]">
+                <div className="font-display text-sm font-bold text-[#004B27]">
                   لم يتم العثور على بلاغ بالرمز "{trackedCode}"
                 </div>
                 <p className="text-xs text-slate-500">
@@ -838,11 +870,11 @@ export function CitizenPortal({
             )}
 
             {trackedRecord && (
-              <div className="bg-white border border-[#E6D5A8] rounded-2xl shadow-sm overflow-hidden">
-                <div className="bg-[#231A0E] text-white px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="bg-white border border-[#D7E2DC] rounded-2xl shadow-sm overflow-hidden">
+                <div className="bg-[#004B27] text-white px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-extrabold text-[#D4AF37]">
+                      <span className="font-mono text-sm font-extrabold text-[#006233]">
                         {trackedRecord.code}
                       </span>
                       <button
@@ -865,9 +897,9 @@ export function CitizenPortal({
 
                 <div className="p-5 sm:p-6 space-y-5">
                   {/* Lifecycle Progress */}
-                  <div className="bg-[#FDFBF5] border border-[#E6D5A8] rounded-xl p-4 space-y-3">
+                  <div className="bg-[#EDF2EF] border border-[#D7E2DC] rounded-xl p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-[#231A0E]">مسار معالجة البلاغ</span>
+                      <span className="font-bold text-[#004B27]">مسار معالجة البلاغ</span>
                       <SlaText
                         hours={getElapsedHours(trackedRecord.reportedAt)}
                         status={trackedRecord.status}
@@ -877,9 +909,9 @@ export function CitizenPortal({
                     <StatusProgressSteps status={trackedRecord.status} />
                     <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
                       <CategoryIconLabel category={trackedRecord.category} />
-                      <span className="text-[#C8B280]">·</span>
+                      <span className="text-[#B8CCC0]">·</span>
                       <PriorityText priority={trackedRecord.priority} />
-                      <span className="text-[#C8B280]">·</span>
+                      <span className="text-[#B8CCC0]">·</span>
                       <span className="text-slate-600 tabular-nums">
                         {CATEGORY_LABELS[trackedRecord.category]} ({PRIORITY_LABELS[trackedRecord.priority]})
                       </span>
@@ -890,10 +922,10 @@ export function CitizenPortal({
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-3 text-sm">
                       <div className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white">
-                        <MapPin className="w-4 h-4 text-[#D4AF37] mt-0.5 shrink-0" />
+                        <MapPin className="w-4 h-4 text-[#006233] mt-0.5 shrink-0" />
                         <div>
                           <div className="text-xs text-slate-500">الموقع</div>
-                          <div className="font-bold text-[#231A0E] text-xs mt-0.5">
+                          <div className="font-bold text-[#004B27] text-xs mt-0.5">
                             بلدية {trackedRecord.municipality} — {trackedRecord.neighborhood}
                           </div>
                           <div className="text-[11px] text-slate-600 mt-0.5">{trackedRecord.street}</div>
@@ -901,17 +933,17 @@ export function CitizenPortal({
                       </div>
 
                       <div className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white">
-                        <Users className="w-4 h-4 text-[#D4AF37] mt-0.5 shrink-0" />
+                        <Users className="w-4 h-4 text-[#006233] mt-0.5 shrink-0" />
                         <div>
                           <div className="text-xs text-slate-500">الفرقة المكلفة</div>
-                          <div className="font-bold text-[#231A0E] text-xs mt-0.5">
+                          <div className="font-bold text-[#004B27] text-xs mt-0.5">
                             {trackedRecord.assignedTeam}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white">
-                        <MessageSquareText className="w-4 h-4 text-[#D4AF37] mt-0.5 shrink-0" />
+                        <MessageSquareText className="w-4 h-4 text-[#006233] mt-0.5 shrink-0" />
                         <div>
                           <div className="text-xs text-slate-500">الملاحظات والتحديثات الإدارية</div>
                           <p className="text-xs text-slate-700 leading-relaxed mt-0.5">
@@ -926,8 +958,8 @@ export function CitizenPortal({
 
                     <div className="space-y-2.5">
                       {loadingTrackedMedia ? (
-                        <div className="w-full h-44 rounded-xl border border-slate-200 bg-[#FDFBF5] flex items-center justify-center gap-2 text-xs text-slate-500">
-                          <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" />
+                        <div className="w-full h-44 rounded-xl border border-slate-200 bg-[#EDF2EF] flex items-center justify-center gap-2 text-xs text-slate-500">
+                          <Loader2 className="w-4 h-4 animate-spin text-[#006233]" />
                           جاري تحميل صور البلاغ...
                         </div>
                       ) : effectiveTrackedAfter || trackedRecord.hasAfterImage ? (
@@ -950,7 +982,7 @@ export function CitizenPortal({
                             <ResilientImage
                               src={effectiveTrackedAfter}
                               alt={`بعد العملية — ${trackedRecord.title}`}
-                              className="w-full h-40 rounded-xl border border-[#E6D5A8]"
+                              className="w-full h-40 rounded-xl border border-[#D7E2DC]"
                               fallbackTitle="تعذر عرض صورة ما بعد العملية"
                             />
                           </div>
@@ -992,13 +1024,13 @@ export function CitizenPortal({
       {/* Fixed Bottom Navigation on Mobile */}
       <nav
         aria-label="التنقل السفلي"
-        className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#231A0E] text-white border-t border-[#D4AF37]/40 grid grid-cols-2 h-16 shadow-2xl"
+        className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#004B27] text-white border-t border-[#006233]/40 grid grid-cols-2 h-16 shadow-2xl"
       >
         <button
           type="button"
           onClick={() => onSwitchMode('report')}
           className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold cursor-pointer ${
-            mode === 'report' ? 'text-[#F0D06B]' : 'text-amber-100/75'
+            mode === 'report' ? 'text-[#FFFFFF]' : 'text-slate-300'
           }`}
         >
           <PlusCircle className="w-5 h-5" />
@@ -1008,7 +1040,7 @@ export function CitizenPortal({
           type="button"
           onClick={() => onSwitchMode('track')}
           className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold cursor-pointer ${
-            mode === 'track' ? 'text-[#F0D06B]' : 'text-amber-100/75'
+            mode === 'track' ? 'text-[#FFFFFF]' : 'text-slate-300'
           }`}
         >
           <ClipboardCheck className="w-5 h-5" />

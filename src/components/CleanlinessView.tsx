@@ -38,7 +38,7 @@ export function CleanlinessView({
       {/* Header Toolbar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#2A1F10]">
+          <h2 className="font-display text-lg font-bold text-[#006233]">
             النظافة ورفع النفايات
           </h2>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
@@ -56,8 +56,8 @@ export function CleanlinessView({
                 onClick={() => setTypeFilter(t)}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   typeFilter === t
-                    ? 'bg-white text-[#2A1F10] shadow-sm'
-                    : 'text-slate-600 hover:text-[#2A1F10]'
+                    ? 'bg-white text-[#006233] shadow-sm'
+                    : 'text-slate-600 hover:text-[#006233]'
                 }`}
               >
                 {t}
@@ -72,8 +72,8 @@ export function CleanlinessView({
               onClick={() => setViewMode('table')}
               className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                 viewMode === 'table'
-                  ? 'bg-white text-[#2A1F10] shadow-sm'
-                  : 'text-slate-500 hover:text-[#2A1F10]'
+                  ? 'bg-white text-[#006233] shadow-sm'
+                  : 'text-slate-500 hover:text-[#006233]'
               }`}
               title="عرض الجدول"
               aria-label="عرض الجدول"
@@ -85,8 +85,8 @@ export function CleanlinessView({
               onClick={() => setViewMode('cards')}
               className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                 viewMode === 'cards'
-                  ? 'bg-white text-[#2A1F10] shadow-sm'
-                  : 'text-slate-500 hover:text-[#2A1F10]'
+                  ? 'bg-white text-[#006233] shadow-sm'
+                  : 'text-slate-500 hover:text-[#006233]'
               }`}
               title="عرض البطاقات"
               aria-label="عرض البطاقات"
@@ -98,7 +98,7 @@ export function CleanlinessView({
           <button
             type="button"
             onClick={onOpenAddModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2A1F10] hover:bg-[#3A2B16] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#006233] hover:bg-[#00391D] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             إضافة رصد جديد
@@ -118,7 +118,7 @@ export function CleanlinessView({
           <button
             type="button"
             onClick={onOpenAddModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2A1F10] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#006233] text-white text-xs font-bold cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             إضافة أول نقطة
@@ -128,7 +128,7 @@ export function CleanlinessView({
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-right text-sm">
-              <thead className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-bold text-slate-600">
+              <thead className="bg-[#F4F7F5] border-b border-slate-200 text-xs font-bold text-slate-600">
                 <tr>
                   <th className="py-3 px-4 whitespace-nowrap">رمز النقطة</th>
                   <th className="py-3 px-4 whitespace-nowrap">الحي / الشارع</th>
@@ -150,7 +150,7 @@ export function CleanlinessView({
                       <button
                         type="button"
                         onClick={() => onSelectRecord(rec)}
-                        className="font-mono text-xs font-bold text-[#2A1F10] hover:text-[#9A7418] tabular-nums cursor-pointer"
+                        className="font-mono text-xs font-bold text-[#006233] hover:text-[#006233] tabular-nums cursor-pointer"
                       >
                         {rec.code}
                       </button>
@@ -161,7 +161,7 @@ export function CleanlinessView({
                         onClick={() => onSelectRecord(rec)}
                         className="text-right group cursor-pointer"
                       >
-                        <div className="font-semibold text-slate-900 group-hover:text-[#9A7418] text-xs">
+                        <div className="font-semibold text-slate-900 group-hover:text-[#006233] text-xs">
                           {rec.neighborhood} — بلدية {rec.municipality}
                         </div>
                         <div className="text-[11px] text-slate-500 truncate max-w-[240px]">
@@ -189,7 +189,7 @@ export function CleanlinessView({
                           onUpdateStatus(rec.id, e.target.value as RecordStatus)
                         }
                         aria-label={`تحديث حالة ${rec.code}`}
-                        className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50 ${
+                        className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#006233]/50 ${
                           rec.status === 'completed'
                             ? 'border-emerald-300 text-[#16A34A]'
                             : rec.status === 'in_progress'
@@ -206,7 +206,7 @@ export function CleanlinessView({
                       <button
                         type="button"
                         onClick={() => onSelectRecord(rec)}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2A1F10] hover:text-[#9A7418] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#006233] hover:text-[#006233] cursor-pointer"
                       >
                         <ResilientImage
                           src={rec.beforeImage}
@@ -247,7 +247,7 @@ export function CleanlinessView({
                     className="w-full h-full"
                     fallbackTitle="قبل التدخل"
                   />
-                  <span className="absolute bottom-2 right-2 bg-[#2A1F10]/85 text-white text-[10px] font-bold px-2 py-0.5 rounded">
+                  <span className="absolute bottom-2 right-2 bg-[#006233]/85 text-white text-[10px] font-bold px-2 py-0.5 rounded">
                     قبل
                   </span>
                 </div>
@@ -277,7 +277,7 @@ export function CleanlinessView({
                 <button
                   type="button"
                   onClick={() => onSelectRecord(rec)}
-                  className="text-right font-display text-sm font-bold text-[#2A1F10] hover:text-[#9A7418] leading-snug mb-1.5 cursor-pointer"
+                  className="text-right font-display text-sm font-bold text-[#006233] hover:text-[#006233] leading-snug mb-1.5 cursor-pointer"
                 >
                   {rec.title}
                 </button>

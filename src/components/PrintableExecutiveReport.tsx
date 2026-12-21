@@ -30,19 +30,19 @@ export function PrintableExecutiveReport({
       : `بلدية ${selectedMunicipality}`;
 
   return (
-    <div className="print-only bg-white text-[#231A0E] p-2" dir="rtl">
+    <div className="print-only bg-white text-[#004B27] p-2" dir="rtl">
       {/* Formal Government Header */}
-      <div className="border-b-2 border-[#231A0E] pb-4 mb-5 flex items-start justify-between gap-4">
+      <div className="border-b-2 border-[#004B27] pb-4 mb-5 flex items-start justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <ElOuedEmblem className="w-14 h-14 shrink-0" variant="print" />
           <div>
             <div className="text-[11px] font-bold text-slate-700">
               الجمهورية الجزائرية الديمقراطية الشعبية
             </div>
-            <div className="text-sm font-extrabold text-[#231A0E] mt-0.5">
+            <div className="text-sm font-extrabold text-[#004B27] mt-0.5">
               ولاية الوادي — خلية المتابعة والتنسيق الميداني
             </div>
-            <h1 className="font-display text-lg font-extrabold text-[#231A0E] mt-1.5">
+            <h1 className="font-display text-lg font-extrabold text-[#004B27] mt-1.5">
               تقرير تنفيذي موجز: وضعية النظافة والإنارة العمومية والتشجير
             </h1>
             <div className="text-xs text-slate-600 mt-1">
@@ -51,9 +51,9 @@ export function PrintableExecutiveReport({
             </div>
           </div>
         </div>
-        <div className="text-center shrink-0 border-2 border-[#D4AF37] bg-[#FDFBF5] px-3 py-2 rounded-lg">
-          <div className="font-display text-sm font-extrabold text-[#231A0E]">رصد الوادي</div>
-          <div className="text-[10px] text-[#8A6512] font-bold">المنظومة الولائية الرسمية</div>
+        <div className="text-center shrink-0 border-2 border-[#006233] bg-[#EDF2EF] px-3 py-2 rounded-lg">
+          <div className="font-display text-sm font-extrabold text-[#004B27]">رصد الوادي</div>
+          <div className="text-[10px] text-[#006233] font-bold">المنظومة الولائية الرسمية</div>
         </div>
       </div>
 
@@ -97,7 +97,7 @@ export function PrintableExecutiveReport({
       {/* Category & Status Distribution Breakdown */}
       <div className="grid grid-cols-2 gap-3 mb-5 print-break-inside-avoid">
         <div className="border border-slate-300 p-2.5 rounded">
-          <div className="text-[10px] font-bold text-[#231A0E] border-b border-slate-200 pb-1 mb-1.5">
+          <div className="text-[10px] font-bold text-[#004B27] border-b border-slate-200 pb-1 mb-1.5">
             توزيع البلاغات حسب النوع
           </div>
           <div className="grid grid-cols-3 gap-2 text-center text-[10px] tabular-nums">
@@ -123,7 +123,7 @@ export function PrintableExecutiveReport({
         </div>
 
         <div className="border border-slate-300 p-2.5 rounded">
-          <div className="text-[10px] font-bold text-[#231A0E] border-b border-slate-200 pb-1 mb-1.5">
+          <div className="text-[10px] font-bold text-[#004B27] border-b border-slate-200 pb-1 mb-1.5">
             توزيع البلاغات حسب الحالة
           </div>
           <div className="grid grid-cols-3 gap-2 text-center text-[10px] tabular-nums">

@@ -220,7 +220,7 @@ export function StatusProgressSteps({ status }: { status: RecordStatus }) {
                   className="h-full rounded-full transition-all duration-500 ease-out"
                   style={{
                     width: active ? '100%' : '0%',
-                    backgroundColor: active ? steps[currentIdx].color : '#E2E8F0',
+                    backgroundColor: active ? steps[currentIdx].color : '#D7E2DC',
                   }}
                 />
               </div>

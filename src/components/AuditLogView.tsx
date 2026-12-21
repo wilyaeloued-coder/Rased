@@ -42,13 +42,13 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
   return (
     <div className="space-y-5">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl border border-[#E6D5A8] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white rounded-2xl border border-[#D7E2DC] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#231A0E] text-[#D4AF37] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-[#004B27] text-white flex items-center justify-center shrink-0">
             <ClipboardList className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="font-display text-lg font-extrabold text-[#231A0E]">
+            <h2 className="font-display text-lg font-extrabold text-[#004B27]">
               سجل التدقيق والمتابعة الرسمي
             </h2>
             <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
@@ -69,8 +69,8 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
             {cloudMode ? 'متصل بقاعدة البيانات السحابية' : 'سجل الجلسة المحلية (معاينة)'}
           </span>
           {cloudMode && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#231A0E] font-bold">
-              {isAdmin ? <ShieldCheck className="w-3.5 h-3.5 text-[#9A7418]" /> : <UserCheck className="w-3.5 h-3.5 text-[#9A7418]" />}
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#006233]/40 bg-[#006233]/10 text-[#004B27] font-bold">
+              {isAdmin ? <ShieldCheck className="w-3.5 h-3.5 text-[#006233]" /> : <UserCheck className="w-3.5 h-3.5 text-[#006233]" />}
               {isAdmin ? 'صلاحية: مشرف الولاية' : 'صلاحية: عون ميداني'}
             </span>
           )}
@@ -78,9 +78,9 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
       </div>
 
       {/* Audit Entries */}
-      <div className="bg-white rounded-2xl border border-[#E6D5A8] shadow-xs overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-[#FAF9F6]">
-          <span className="text-xs font-bold text-[#231A0E]">
+      <div className="bg-white rounded-2xl border border-[#D7E2DC] shadow-xs overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-[#F4F7F5]">
+          <span className="text-xs font-bold text-[#004B27]">
             العمليات الموثقة ({logs.length})
           </span>
           <span className="text-[11px] text-slate-500">
@@ -90,7 +90,7 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
 
         {logs.length === 0 ? (
           <div className="py-16 px-6 text-center space-y-2">
-            <ClipboardList className="w-10 h-10 text-[#C8B280] mx-auto" />
+            <ClipboardList className="w-10 h-10 text-[#B8CCC0] mx-auto" />
             <div className="text-sm font-bold text-slate-700">لا توجد عمليات مسجلة بعد</div>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
               ستظهر هنا تلقائياً كل عملية إضافة بلاغ أو تحديث حالة تدخل أو حذف فور تنفيذها.
@@ -104,7 +104,7 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
               return (
                 <div
                   key={entry.id}
-                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3 hover:bg-[#FAF9F6] transition-colors"
+                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3 hover:bg-[#F4F7F5] transition-colors"
                 >
                   <div className="flex items-start gap-3 flex-1 min-w-0">
                     <div
@@ -119,10 +119,10 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
                         >
                           {AUDIT_ACTION_LABELS[entry.action] || entry.action}
                         </span>
-                        <span className="text-xs font-bold text-[#231A0E] tabular-nums">
+                        <span className="text-xs font-bold text-[#004B27] tabular-nums">
                           {entry.recordCode}
                         </span>
-                        <span className="text-[#C8B280]" aria-hidden="true">·</span>
+                        <span className="text-[#B8CCC0]" aria-hidden="true">·</span>
                         <span className="text-xs text-slate-600 font-medium">
                           {entry.actorName}
                         </span>

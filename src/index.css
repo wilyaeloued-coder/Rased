@@ -4,28 +4,32 @@
 
 @layer base {
   :root {
-    --color-navy: #231A0E;
-    --color-navy-soft: #332614;
-    --color-gold: #D4AF37;
-    --color-gold-dark: #8A6512;
-    --color-canvas: #FBF7EE;
+    --dz-green: #006233;
+    --dz-green-deep: #004B27;
+    --dz-green-dark: #00391D;
+    --dz-red: #D21034;
+    --dz-white: #FFFFFF;
+    --color-canvas: #F4F7F5;
     --color-surface: #FFFFFF;
-    --color-surface-muted: #FDFBF5;
-    --color-border: #E6D5A8;
-    --color-success: #16A34A;
+    --color-surface-muted: #EDF2EF;
+    --color-border: #D7E2DC;
+    --color-ink: #0B1F15;
+    --color-success: #006233;
     --color-warning: #D97706;
-    --color-danger: #DC2626;
+    --color-danger: #D21034;
   }
 
   html {
     font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
     direction: rtl;
-    background-color: #FBF7EE;
+    background-color: #F4F7F5;
+    color: #0B1F15;
     transition: background-color 180ms ease;
   }
 
   html.dark {
-    background-color: #110D07;
+    background-color: #06130C;
+    color: #F4F7F5;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -33,225 +37,325 @@
   }
 }
 
-/* El Oued Royal Gold & Obsidian Night theme (screen only — A4 print reports remain pure white) */
+/* Official Algerian National Identity tricolor hairline rule (Green / White / Red) */
+.eloued-gold-rule,
+.algeria-tricolor-rule {
+  background-image: linear-gradient(
+    to left,
+    #006233 0%,
+    #006233 44%,
+    #FFFFFF 44%,
+    #FFFFFF 56%,
+    #D21034 56%,
+    #D21034 100%
+  );
+  height: 3px;
+}
+
+/* Subtle El Oued Province full-viewport background (screen only; print stays pure white) */
 @media screen {
-  html.dark body {
-    background-color: #110D07;
-    color: #FBF7EE;
+  .eloued-bg-surface {
+    position: relative;
+    isolation: isolate;
   }
 
-  html.dark .no-print.bg-\[\#FBF7EE\],
-  html.dark .min-h-screen.bg-\[\#FBF7EE\] {
-    background-color: #110D07;
-    color: #FBF7EE;
+  .eloued-bg-surface::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background-image: url("/src/assets/images/eloued_dunes_domes_hero_1797862801263.jpg");
+    background-size: cover;
+    background-position: center top;
+    background-repeat: no-repeat;
+    opacity: 0.22;
+    pointer-events: none;
+  }
+
+  .eloued-bg-surface::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      180deg,
+      rgba(244, 247, 245, 0.72) 0%,
+      rgba(244, 247, 245, 0.88) 45%,
+      rgba(244, 247, 245, 0.94) 100%
+    );
+    pointer-events: none;
+  }
+
+  html.dark .eloued-bg-surface::before {
+    background-image: url("/src/assets/images/eloued_oasis_night_1797862802524.jpg");
+    opacity: 0.32;
+  }
+
+  html.dark .eloued-bg-surface::after {
+    background: linear-gradient(
+      180deg,
+      rgba(6, 19, 12, 0.68) 0%,
+      rgba(6, 19, 12, 0.84) 48%,
+      rgba(6, 19, 12, 0.92) 100%
+    );
+  }
+
+  /* Login screen richer aerial El Oued Ghout oasis backdrop */
+  .eloued-login-bg {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .eloued-login-bg::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background-image: url("/src/assets/images/eloued_ghout_oasis_1797862802746.jpg");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    pointer-events: none;
+  }
+
+  .eloued-login-bg::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      160deg,
+      rgba(0, 57, 29, 0.72) 0%,
+      rgba(0, 75, 39, 0.60) 50%,
+      rgba(6, 19, 12, 0.74) 100%
+    );
+    pointer-events: none;
+  }
+
+  html.dark .eloued-login-bg::before {
+    background-image: url("/src/assets/images/eloued_oasis_night_1797862802524.jpg");
+  }
+
+  html.dark .eloued-login-bg::after {
+    background: linear-gradient(
+      160deg,
+      rgba(4, 14, 9, 0.78) 0%,
+      rgba(6, 19, 12, 0.70) 55%,
+      rgba(0, 57, 29, 0.75) 100%
+    );
+  }
+}
+
+/* Official Algerian National Identity — Dark Mode */
+@media screen {
+  html.dark body {
+    background-color: #06130C;
+    color: #F4F7F5;
+  }
+
+  html.dark .no-print.bg-\[\#F4F7F5\],
+  html.dark .min-h-screen.bg-\[\#F4F7F5\] {
+    background-color: transparent;
+    color: #F4F7F5;
   }
 
   /* Primary elevated surfaces */
   html.dark .no-print .bg-white,
   html.dark .no-print.bg-white {
-    background-color: #1D160C;
+    background-color: rgba(13, 32, 22, 0.94);
   }
 
   /* Soft muted panels & headers */
-  html.dark .no-print .bg-\[\#FDFBF5\],
-  html.dark .no-print .bg-\[\#FAF9F6\],
+  html.dark .no-print .bg-\[\#EDF2EF\],
+  html.dark .no-print .bg-\[\#F4F7F5\],
   html.dark .no-print .bg-\[\#F8FAFC\],
   html.dark .no-print .bg-slate-50 {
-    background-color: #261D10;
+    background-color: rgba(19, 43, 31, 0.92);
   }
 
   html.dark .no-print .bg-slate-100 {
-    background-color: #302414;
+    background-color: #1A3B2A;
   }
 
   /* Borders */
   html.dark .no-print .border-slate-100,
   html.dark .no-print .border-slate-200,
   html.dark .no-print .border-slate-200\/80,
-  html.dark .no-print .border-\[\#E6D5A8\] {
-    border-color: #3E2F1A;
+  html.dark .no-print .border-\[\#D7E2DC\] {
+    border-color: #1A3B2A;
   }
 
   html.dark .no-print .border-slate-300 {
-    border-color: #523E22;
+    border-color: #28543D;
   }
 
   html.dark .no-print .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #342716;
+    border-color: #1A3B2A;
   }
 
   /* Typography hierarchy */
-  html.dark .no-print .text-\[\#231A0E\],
-  html.dark .no-print .text-\[\#2A1F10\],
+  html.dark .no-print .text-\[\#0B1F15\],
+  html.dark .no-print .text-\[\#004B27\],
   html.dark .no-print .text-slate-900,
   html.dark .no-print .text-slate-800 {
-    color: #FBF7EE;
+    color: #F4F7F5;
   }
 
   html.dark .no-print .text-slate-700 {
-    color: #EFE5CE;
+    color: #E2ECE6;
   }
 
   html.dark .no-print .text-slate-600 {
-    color: #D8C9A6;
+    color: #C4D6CC;
   }
 
   html.dark .no-print .text-slate-500 {
-    color: #B4A07A;
+    color: #96B0A2;
   }
 
   /* Hover states on cards/rows */
   html.dark .no-print .hover\:bg-slate-50:hover,
   html.dark .no-print .hover\:bg-slate-50\/80:hover,
   html.dark .no-print .hover\:bg-slate-100:hover,
-  html.dark .no-print .hover\:bg-\[\#FAF9F6\]:hover {
-    background-color: #2B2012;
+  html.dark .no-print .hover\:bg-\[\#EDF2EF\]:hover {
+    background-color: #1A3B2A;
   }
 
   /* Inputs & selects */
   html.dark .no-print input,
   html.dark .no-print select,
   html.dark .no-print textarea {
-    background-color: #161009;
-    color: #FBF7EE;
-    border-color: #523E22;
+    background-color: #091A11;
+    color: #F4F7F5;
+    border-color: #28543D;
   }
 
   html.dark .no-print input::placeholder,
   html.dark .no-print textarea::placeholder {
-    color: #8C7856;
+    color: #6B8878;
   }
 
-  /* Semantic soft badge tints in dark mode */
+  /* Semantic soft tints in dark mode */
   html.dark .no-print .bg-emerald-50 {
-    background-color: rgba(22, 163, 74, 0.16);
+    background-color: rgba(0, 98, 51, 0.28);
   }
   html.dark .no-print .text-emerald-800,
   html.dark .no-print .text-emerald-700 {
-    color: #86EFAC;
+    color: #6EE7B7;
   }
   html.dark .no-print .border-emerald-200 {
-    border-color: rgba(34, 197, 94, 0.35);
+    border-color: rgba(52, 211, 153, 0.35);
   }
 
   html.dark .no-print .bg-amber-50 {
-    background-color: rgba(212, 175, 55, 0.16);
+    background-color: rgba(217, 119, 6, 0.16);
   }
   html.dark .no-print .text-amber-900,
   html.dark .no-print .text-amber-800,
   html.dark .no-print .text-amber-700 {
-    color: #F0D06B;
+    color: #FCD34D;
   }
   html.dark .no-print .border-amber-200,
   html.dark .no-print .border-amber-300 {
-    border-color: rgba(212, 175, 55, 0.42);
+    border-color: rgba(245, 158, 11, 0.36);
   }
 
   html.dark .no-print .bg-red-50,
   html.dark .no-print .bg-red-50\/25 {
-    background-color: rgba(220, 38, 38, 0.16);
+    background-color: rgba(210, 16, 52, 0.18);
   }
   html.dark .no-print .text-red-700 {
-    color: #FCA5A5;
+    color: #FDA4AF;
   }
   html.dark .no-print .border-red-200,
   html.dark .no-print .border-red-300 {
-    border-color: rgba(239, 68, 68, 0.38);
+    border-color: rgba(244, 63, 94, 0.36);
   }
 
   html.dark .no-print .bg-sky-50 {
     background-color: rgba(14, 165, 233, 0.16);
   }
-  html.dark .no-print .text-sky-700 {
+  html.dark .no-print .text-sky-700,
+  html.dark .no-print .text-sky-800 {
     color: #7DD3FC;
   }
   html.dark .no-print .border-sky-200 {
-    border-color: rgba(56, 189, 248, 0.35);
+    border-color: rgba(56, 189, 248, 0.34);
   }
 
-  /* Keep dark-mode gold accents luminous on dark obsidian bronze */
-  html.dark .no-print .text-\[\#9A7418\],
-  html.dark .no-print .text-\[\#8A6512\] {
-    color: #F0D06B;
+  /* Crisp emerald accent text in dark mode */
+  html.dark .no-print .text-\[\#006233\] {
+    color: #6EE7B7;
   }
 
-  /* Primary metallic gold buttons stay rich & crisp with dark bronze ink */
-  html.dark .no-print button.bg-\[\#D4AF37\],
-  html.dark .no-print .bg-\[\#D4AF37\] {
-    color: #231A0E;
+  /* Primary Algerian Green CTA buttons stay vibrant with crisp white ink */
+  html.dark .no-print button.bg-\[\#006233\],
+  html.dark .no-print .bg-\[\#006233\] {
+    background-color: #007A40;
+    color: #FFFFFF;
+  }
+  html.dark .no-print button.bg-\[\#006233\]:hover {
+    background-color: #00914C;
   }
 
-  /* Elevate bronze action buttons against dark card surfaces */
-  html.dark .no-print button.bg-\[\#2A1F10\],
-  html.dark .no-print button.bg-\[\#231A0E\] {
-    background-color: #362815;
-    border: 1px solid rgba(212, 175, 55, 0.45);
-    color: #FBF7EE;
+  /* Elevate deep green action buttons against dark cards */
+  html.dark .no-print button.bg-\[\#004B27\],
+  html.dark .no-print button.bg-\[\#00391D\] {
+    background-color: #133826;
+    border: 1px solid #2A6345;
+    color: #FFFFFF;
   }
-  html.dark .no-print button.bg-\[\#2A1F10\]:hover,
-  html.dark .no-print button.bg-\[\#231A0E\]:hover {
-    background-color: #46341B;
+  html.dark .no-print button.bg-\[\#004B27\]:hover,
+  html.dark .no-print button.bg-\[\#00391D\]:hover {
+    background-color: #1A4D34;
   }
 
-  /* Neutral progress tracks & muted subtle badges */
+  /* Neutral progress tracks */
   html.dark .no-print .bg-slate-200 {
-    background-color: #3E2F1A;
+    background-color: #1A3B2A;
   }
 
-  /* Dark sidebar & topbar slightly deeper for contrast against cards */
-  html.dark .no-print aside .bg-\[\#231A0E\],
-  html.dark .no-print header.bg-\[\#231A0E\],
-  html.dark .no-print nav.bg-\[\#231A0E\] {
-    background-color: #161009;
+  /* Sidebar, topbar & mobile nav rich deep Algerian forest green */
+  html.dark .no-print aside .bg-\[\#004B27\],
+  html.dark .no-print header.bg-\[\#004B27\],
+  html.dark .no-print nav.bg-\[\#004B27\] {
+    background-color: #04120B;
   }
 
   /* Leaflet popups & zoom buttons */
   html.dark .leaflet-container {
-    background-color: #1D160C !important;
+    background-color: #0D2016 !important;
   }
   html.dark .leaflet-popup-content-wrapper,
   html.dark .leaflet-popup-tip {
-    background: #1D160C !important;
-    color: #FBF7EE !important;
-    border-color: #3E2F1A !important;
+    background: #0D2016 !important;
+    color: #F4F7F5 !important;
+    border-color: #28543D !important;
   }
   html.dark .leaflet-control-zoom a {
-    background: #1D160C !important;
-    color: #F0D06B !important;
-    border-color: #3E2F1A !important;
+    background: #0D2016 !important;
+    color: #6EE7B7 !important;
+    border-color: #28543D !important;
   }
   html.dark .leaflet-control-zoom a:hover {
-    background: #2B2012 !important;
+    background: #1A3B2A !important;
   }
 
-  /* Active pill button highlight inside dark tab switchers */
+  /* Active segmented control buttons inside dark tab switchers */
   html.dark .no-print .bg-slate-100 button.bg-white,
   html.dark .no-print .bg-slate-100 .shadow-sm {
-    background-color: #161009;
-    color: #F0D06B;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    background-color: #04120B;
+    color: #6EE7B7;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   }
 
   /* Scrollbar in dark mode */
   html.dark ::-webkit-scrollbar-thumb {
-    background: #523E22;
+    background: #28543D;
   }
   html.dark ::-webkit-scrollbar-thumb:hover {
-    background: #7A5D30;
+    background: #387555;
   }
-}
-
-/* Signature metallic gold accent rule for official headers */
-.eloued-gold-rule {
-  background-image: linear-gradient(
-    to left,
-    transparent,
-    rgba(154, 116, 24, 0.7) 18%,
-    rgba(240, 208, 107, 1) 50%,
-    rgba(154, 116, 24, 0.7) 82%,
-    transparent
-  );
-  height: 2px;
 }
 
 .tabular-nums {
@@ -262,7 +366,7 @@
 .leaflet-container {
   position: relative;
   font-family: 'Tajawal', system-ui, sans-serif !important;
-  background-color: #EAE6DC !important;
+  background-color: #E2ECE6 !important;
   direction: ltr;
   z-index: 0;
 }
@@ -285,8 +389,8 @@
   direction: rtl;
   text-align: right;
   border-radius: 10px !important;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.16) !important;
-  border: 1px solid #E2E8F0;
+  box-shadow: 0 10px 25px -5px rgba(0, 57, 29, 0.16) !important;
+  border: 1px solid #D7E2DC;
 }
 
 .leaflet-popup-content {
@@ -294,12 +398,12 @@
 }
 
 .leaflet-control-zoom {
-  border: 1px solid #CBD5E1 !important;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+  border: 1px solid #B8CCC0 !important;
+  box-shadow: 0 4px 12px rgba(0, 57, 29, 0.10) !important;
 }
 
 .leaflet-control-zoom a {
-  color: #231A0E !important;
+  color: #004B27 !important;
   background: #FFFFFF !important;
 }
 
@@ -323,12 +427,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #B8CCC0;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #8AA396;
 }
 
 /* Print Styles for A4 Executive Report */
@@ -340,10 +444,17 @@
 
   html, body {
     background: #FFFFFF !important;
-    color: #231A0E !important;
+    color: #0B1F15 !important;
     font-size: 11px !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  .eloued-bg-surface::before,
+  .eloued-bg-surface::after,
+  .eloued-login-bg::before,
+  .eloued-login-bg::after {
+    display: none !important;
   }
 
   .no-print {

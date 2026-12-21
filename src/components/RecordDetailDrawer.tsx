@@ -198,21 +198,21 @@ export function RecordDetailDrawer({
     >
       {/* Scrim */}
       <div
-        className="absolute inset-0 bg-[#110D07]/55 backdrop-blur-[1px] transition-opacity"
+        className="absolute inset-0 bg-[#06130C]/55 backdrop-blur-[1px] transition-opacity"
         onClick={onClose}
       />
 
       {/* Drawer Panel (RTL: anchors on the left side visually when justify-end in dir=rtl) */}
       <aside className="relative w-full max-w-lg bg-white h-full shadow-2xl border-r border-slate-200 flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-[#2A1F10] text-white px-6 py-4 flex items-start justify-between gap-4 shrink-0">
+        <div className="bg-[#006233] text-white px-6 py-4 flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#D4AF37] font-semibold mb-1 tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#006233] font-semibold mb-1 tabular-nums">
               <span>{record.code}</span>
               <button
                 type="button"
                 onClick={() => void handleCopyCode()}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-[#FCEAB0] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-[#FFFFFF] transition-colors cursor-pointer"
                 title="نسخ رقم التتبع"
               >
                 {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
@@ -228,7 +228,7 @@ export function RecordDetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-amber-100/80 hover:text-white hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+            className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
             aria-label="إغلاق اللوحة الجانبية"
           >
             <X className="w-5 h-5" />
@@ -241,18 +241,18 @@ export function RecordDetailDrawer({
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
             <div className="flex flex-wrap items-center gap-3">
               <CategoryIconLabel category={record.category} />
-              <span className="text-[#C8B280]" aria-hidden="true">·</span>
+              <span className="text-[#B8CCC0]" aria-hidden="true">·</span>
               <StatusText status={record.status} />
-              <span className="text-[#C8B280]" aria-hidden="true">·</span>
+              <span className="text-[#B8CCC0]" aria-hidden="true">·</span>
               <PriorityText priority={record.priority} />
             </div>
             <SlaText hours={elapsed} status={record.status} showMeter />
           </div>
 
           {/* Direct Status Action Controls */}
-          <div className="bg-[#FDFBF5] border border-[#E6D5A8] rounded-xl p-4">
+          <div className="bg-[#EDF2EF] border border-[#D7E2DC] rounded-xl p-4">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="text-xs font-bold text-[#231A0E]">
+              <div className="text-xs font-bold text-[#004B27]">
                 تحديث حالة التدخل الميداني مباشرة
               </div>
               {isLockedForUser && (
@@ -388,7 +388,7 @@ export function RecordDetailDrawer({
                   <span className="font-semibold text-slate-800">{record.treeSpecies}</span>
                   {irrigationDays !== null && (
                     <>
-                      <span className="mx-2 text-[#C8B280]">·</span>
+                      <span className="mx-2 text-[#B8CCC0]">·</span>
                       <span className="tabular-nums">مرّ {irrigationDays} يوم على آخر سقي</span>
                     </>
                   )}
@@ -408,7 +408,7 @@ export function RecordDetailDrawer({
           {/* Location & Team Details */}
           <div className="space-y-3 text-sm">
             <div className="flex items-start gap-2.5">
-              <MapPin className="w-4 h-4 text-[#D4AF37] mt-0.5 shrink-0" />
+              <MapPin className="w-4 h-4 text-[#006233] mt-0.5 shrink-0" />
               <div>
                 <div className="font-semibold text-slate-900">
                   {record.neighborhood} — بلدية {record.municipality}
@@ -433,7 +433,7 @@ export function RecordDetailDrawer({
                         setNotesDraft(record.notes || '');
                         setEditingDetails(true);
                       }}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9A7418] hover:text-[#231A0E] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#006233] hover:text-[#004B27] cursor-pointer"
                     >
                       <Edit3 className="w-3 h-3" />
                       تعديل التوجيه والفرقة
@@ -467,7 +467,7 @@ export function RecordDetailDrawer({
               </h3>
             </div>
             {editingDetails && onUpdateDetails ? (
-              <div className="bg-[#FDFBF5] border border-[#E6D5A8] rounded-xl p-3.5 space-y-3">
+              <div className="bg-[#EDF2EF] border border-[#D7E2DC] rounded-xl p-3.5 space-y-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1">
                     الفرقة المكلفة {!canEditTeam && <span className="text-slate-400 font-normal">(تعديل متاح لمشرف الولاية فقط)</span>}
@@ -478,7 +478,7 @@ export function RecordDetailDrawer({
                     disabled={!canEditTeam}
                     onChange={(e) => setTeamDraft(e.target.value)}
                     placeholder="اسم الفرقة أو المصلحة المكلفة"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40 disabled:bg-slate-100 disabled:text-slate-500"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#006233]/40 disabled:bg-slate-100 disabled:text-slate-500"
                   />
                 </div>
                 <div>
@@ -490,7 +490,7 @@ export function RecordDetailDrawer({
                     value={notesDraft}
                     onChange={(e) => setNotesDraft(e.target.value)}
                     placeholder="أضف تحديثاً للمواطن أو توجيهاً للفرقة الميدانية..."
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#006233]/40"
                   />
                 </div>
                 <div className="flex items-center justify-end gap-2">
@@ -504,15 +504,15 @@ export function RecordDetailDrawer({
                   <button
                     type="button"
                     onClick={handleSaveDetails}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#231A0E] hover:bg-[#3A2B16] text-white text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#004B27] hover:bg-[#00391D] text-white text-xs font-bold cursor-pointer"
                   >
-                    <Save className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <Save className="w-3.5 h-3.5 text-[#006233]" />
                     حفظ التعديلات
                   </button>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-slate-700 leading-relaxed bg-[#F8FAFC] border border-slate-200 rounded-lg p-3.5">
+              <p className="text-sm text-slate-700 leading-relaxed bg-[#F4F7F5] border border-slate-200 rounded-lg p-3.5">
                 {record.notes || 'لا توجد ملاحظات إضافية مسجلة.'}
               </p>
             )}
@@ -543,11 +543,11 @@ export function RecordDetailDrawer({
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
                   <span>قبل التدخل</span>
                   {!isLockedForUser && (
-                    <label className="inline-flex items-center gap-1 text-[#2A1F10] hover:text-[#9A7418] cursor-pointer">
+                    <label className="inline-flex items-center gap-1 text-[#006233] hover:text-[#006233] cursor-pointer">
                       {uploadingSlot === 'before' ? (
-                        <Loader2 className="w-3 h-3 animate-spin text-[#D4AF37]" />
+                        <Loader2 className="w-3 h-3 animate-spin text-[#006233]" />
                       ) : (
-                        <Camera className="w-3 h-3 text-[#D4AF37]" />
+                        <Camera className="w-3 h-3 text-[#006233]" />
                       )}
                       {uploadingSlot === 'before' ? 'جاري الرفع...' : 'تحديث'}
                       <input
@@ -562,8 +562,8 @@ export function RecordDetailDrawer({
                   )}
                 </div>
                 {loadingBefore ? (
-                  <div className="w-full h-36 rounded-lg border border-slate-200 bg-[#FDFBF5] flex items-center justify-center gap-2 text-xs text-slate-500">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" />
+                  <div className="w-full h-36 rounded-lg border border-slate-200 bg-[#EDF2EF] flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#006233]" />
                     جاري تحميل الصورة...
                   </div>
                 ) : (
@@ -581,11 +581,11 @@ export function RecordDetailDrawer({
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
                   <span>بعد العملية / التدخل</span>
                   {!isLockedForUser && (
-                    <label className="inline-flex items-center gap-1 text-[#2A1F10] hover:text-[#9A7418] cursor-pointer font-bold">
+                    <label className="inline-flex items-center gap-1 text-[#006233] hover:text-[#006233] cursor-pointer font-bold">
                       {uploadingSlot === 'after' ? (
-                        <Loader2 className="w-3 h-3 animate-spin text-[#D4AF37]" />
+                        <Loader2 className="w-3 h-3 animate-spin text-[#006233]" />
                       ) : (
-                        <Upload className="w-3 h-3 text-[#D4AF37]" />
+                        <Upload className="w-3 h-3 text-[#006233]" />
                       )}
                       {uploadingSlot === 'after'
                         ? 'جاري الرفع...'
@@ -604,15 +604,15 @@ export function RecordDetailDrawer({
                   )}
                 </div>
                 {loadingAfter ? (
-                  <div className="w-full h-36 rounded-lg border border-slate-200 bg-[#FDFBF5] flex items-center justify-center gap-2 text-xs text-slate-500">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" />
+                  <div className="w-full h-36 rounded-lg border border-slate-200 bg-[#EDF2EF] flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#006233]" />
                     جاري تحميل الصورة...
                   </div>
                 ) : (
                   <ResilientImage
                     src={effectiveAfterImage}
                     alt={`صورة بعد العملية — ${record.title}`}
-                    className="w-full h-36 rounded-lg border border-[#E6D5A8]"
+                    className="w-full h-36 rounded-lg border border-[#D7E2DC]"
                     fallbackTitle="بانتظار صورة المكان بعد العملية"
                   />
                 )}
@@ -665,7 +665,7 @@ export function RecordDetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-lg bg-[#231A0E] hover:bg-[#3A2B16] text-white text-xs font-bold transition-colors cursor-pointer"
+            className="px-5 py-2 rounded-lg bg-[#004B27] hover:bg-[#00391D] text-white text-xs font-bold transition-colors cursor-pointer"
           >
             إغلاق
           </button>

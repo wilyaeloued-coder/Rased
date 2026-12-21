@@ -93,23 +93,23 @@ export function DataReportsModal({
       aria-label="البيانات والتقارير"
     >
       <div
-        className="absolute inset-0 bg-[#110D07]/60 backdrop-blur-[1px]"
+        className="absolute inset-0 bg-[#06130C]/60 backdrop-blur-[1px]"
         onClick={onClose}
       />
 
       <div className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
         {/* Header */}
-        <div className="bg-[#2A1F10] text-white px-6 py-4 flex items-center justify-between">
+        <div className="bg-[#006233] text-white px-6 py-4 flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-bold">البيانات والتقارير التنفيذية</h2>
-            <p className="text-xs text-amber-100/80 mt-0.5 tabular-nums">
+            <p className="text-xs text-slate-300 mt-0.5 tabular-nums">
               التخزين المحلي يضم حالياً {records.length} سجلاً ميدانياً دون الحاجة للاتصال بخادم خارجي
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-amber-100/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="إغلاق"
           >
             <X className="w-5 h-5" />
@@ -135,7 +135,7 @@ export function DataReportsModal({
           )}
 
           {/* Print Executive Summary */}
-          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between gap-4">
+          <div className="p-4 rounded-xl bg-[#F4F7F5] border border-slate-200 flex items-center justify-between gap-4">
             <div>
               <div className="font-display text-sm font-bold text-slate-900">
                 طباعة التقرير التنفيذي (مقاس A4)
@@ -150,7 +150,7 @@ export function DataReportsModal({
                 onClose();
                 window.setTimeout(onPrintReport, 150);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#D4AF37] hover:bg-[#9A7418] text-[#2A1F10] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#006233] hover:bg-[#004B27] text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               طباعة التقرير
@@ -168,7 +168,7 @@ export function DataReportsModal({
                   text: 'تم تصدير ملف CSV متوافق مع Excel واللغة العربية (UTF-8 BOM).',
                 });
               }}
-              className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#2A1F10] hover:bg-slate-50 text-right transition-colors cursor-pointer"
+              className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#006233] hover:bg-slate-50 text-right transition-colors cursor-pointer"
             >
               <FileSpreadsheet className="w-5 h-5 text-[#16A34A] shrink-0 mt-0.5" />
               <div>
@@ -190,9 +190,9 @@ export function DataReportsModal({
                   text: 'تم تحميل نسخة احتياطية كاملة بصيغة JSON.',
                 });
               }}
-              className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#2A1F10] hover:bg-slate-50 text-right transition-colors cursor-pointer"
+              className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#006233] hover:bg-slate-50 text-right transition-colors cursor-pointer"
             >
-              <Download className="w-5 h-5 text-[#2A1F10] shrink-0 mt-0.5" />
+              <Download className="w-5 h-5 text-[#006233] shrink-0 mt-0.5" />
               <div>
                 <div className="text-xs font-bold text-slate-900">
                   تصدير نسخة JSON
@@ -203,7 +203,7 @@ export function DataReportsModal({
               </div>
             </button>
 
-            <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#2A1F10] hover:bg-slate-50 text-right transition-colors cursor-pointer sm:col-span-2">
+            <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-[#006233] hover:bg-slate-50 text-right transition-colors cursor-pointer sm:col-span-2">
               <Upload className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
               <div>
                 <div className="text-xs font-bold text-slate-900">
@@ -285,7 +285,7 @@ export function DataReportsModal({
                   <button
                     type="button"
                     onClick={() => setConfirmReset(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:text-[#231A0E] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:text-[#004B27] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     بيانات تجريبية
@@ -302,7 +302,7 @@ export function DataReportsModal({
                           text: 'تمت إعادة تحميل البيانات النموذجية الأساسية بنجاح.',
                         });
                       }}
-                      className="px-2.5 py-1.5 rounded-md bg-[#D4AF37] text-[#231A0E] text-xs font-bold cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-md bg-[#006233] text-white text-xs font-bold cursor-pointer"
                     >
                       تأكيد
                     </button>

@@ -301,7 +301,7 @@ export function InteractiveMap({
       const coord = MUNICIPALITY_COORDS[mun];
       const hubIcon = L.divIcon({
         className: 'municipality-hub-label',
-        html: `<div style="direction:rtl;white-space:nowrap;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:800;color:#2A1F10;background:rgba(255,255,255,0.94);border:1.5px solid #D4AF37;padding:2px 8px;border-radius:999px;box-shadow:0 2px 6px rgba(15,23,42,0.18);transform:translate(-50%, 14px);cursor:pointer;">بلدية ${escapeHtml(mun)}</div>`,
+        html: `<div style="direction:rtl;white-space:nowrap;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:800;color:#006233;background:rgba(255,255,255,0.94);border:1.5px solid #006233;padding:2px 8px;border-radius:999px;box-shadow:0 2px 6px rgba(15,23,42,0.18);transform:translate(-50%, 14px);cursor:pointer;">بلدية ${escapeHtml(mun)}</div>`,
         iconSize: [0, 0],
       });
       const hubMarker = L.marker([coord.lat, coord.lng], {
@@ -477,7 +477,7 @@ export function InteractiveMap({
     if (pickedCoords && isValidCoord(pickedCoords.lat, pickedCoords.lng)) {
       const icon = L.divIcon({
         className: 'picker-pin',
-        html: `<div style="width:28px;height:28px;border-radius:999px;background:#231A0E;border:3px solid #D4AF37;box-shadow:0 4px 12px rgba(15,23,42,0.38);display:flex;align-items:center;justify-content:center;">
+        html: `<div style="width:28px;height:28px;border-radius:999px;background:#004B27;border:3px solid #006233;box-shadow:0 4px 12px rgba(15,23,42,0.38);display:flex;align-items:center;justify-content:center;">
           <div style="width:7px;height:7px;border-radius:999px;background:#FFFFFF;"></div>
         </div>`,
         iconSize: [28, 28],
@@ -531,7 +531,7 @@ export function InteractiveMap({
           ? rec.status === 'completed'
             ? '#16A34A'
             : rec.priority === 'urgent'
-              ? '#231A0E'
+              ? '#004B27'
               : '#FFFFFF'
           : '#FFFFFF';
       const elapsed = getElapsedHours(rec.reportedAt);
@@ -574,13 +574,13 @@ export function InteractiveMap({
           <div style="direction:rtl;text-align:right;font-family:Tajawal,sans-serif;width:236px;max-width:72vw;">
             ${
               safeImg
-                ? `<div style="margin:-4px -4px 8px -4px;border-radius:8px;overflow:hidden;height:104px;background:#e2e8f0;">
+                ? `<div style="margin:-4px -4px 8px -4px;border-radius:8px;overflow:hidden;height:104px;background:#D7E2DC;">
                     <img src="${escapeHtml(safeImg)}" alt="${safeTitle}" style="width:100%;height:100%;object-fit:cover;display:block;" />
                   </div>`
                 : ''
             }
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-              <span style="font-family:monospace;font-size:11px;font-weight:800;color:#D4AF37;background:#231A0E;padding:1px 6px;border-radius:4px;">${safeCode}</span>
+              <span style="font-family:monospace;font-size:11px;font-weight:800;color:#006233;background:#004B27;padding:1px 6px;border-radius:4px;">${safeCode}</span>
               <span style="font-size:10px;font-weight:700;color:${statusHex};border:1px solid ${statusHex}40;background:${statusHex}18;padding:1px 6px;border-radius:999px;">${safeStatus}</span>
             </div>
             <div style="font-family:Cairo,Tajawal,sans-serif;font-weight:800;font-size:12.5px;line-height:1.35;margin-bottom:4px;">${safeTitle}</div>
@@ -593,7 +593,7 @@ export function InteractiveMap({
             </div>
             ${
               onSelectRecord
-                ? `<button type="button" id="${btnId}" style="width:100%;padding:6px 10px;border:none;border-radius:7px;background:#231A0E;color:#FFFFFF;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:700;cursor:pointer;">
+                ? `<button type="button" id="${btnId}" style="width:100%;padding:6px 10px;border:none;border-radius:7px;background:#004B27;color:#FFFFFF;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:700;cursor:pointer;">
                     فتح بطاقة التفاصيل والإدارة
                   </button>`
                 : ''
@@ -623,7 +623,7 @@ export function InteractiveMap({
 
       marker.bindTooltip(
         `<div style="direction:rtl;text-align:right;font-family:Tajawal,sans-serif;min-width:155px;">
-          <div style="font-weight:700;color:#2A1F10;font-size:12px;margin-bottom:2px;">${safeCode} · ${safeTitle}</div>
+          <div style="font-weight:700;color:#006233;font-size:12px;margin-bottom:2px;">${safeCode} · ${safeTitle}</div>
           <div style="font-size:11px;color:#475569;">بلدية ${safeMun} · ${safeHood} · ${safeStatus}${rec.status !== 'completed' && elapsed >= 48 ? ` · <span style="color:#DC2626;font-weight:700;">متأخر ${elapsed} سا</span>` : ''}</div>
         </div>`,
         { direction: 'top', offset: [0, -14], opacity: 0.98 }
@@ -694,13 +694,13 @@ export function InteractiveMap({
                       onClick={() => handleSelectBaseLayer(opt.id)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-bold transition-all duration-200 whitespace-nowrap cursor-pointer ${
                         active
-                          ? 'bg-[#2A1F10] text-white shadow-sm'
-                          : 'text-slate-600 hover:bg-white/80 hover:text-[#2A1F10]'
+                          ? 'bg-[#006233] text-white shadow-sm'
+                          : 'text-slate-600 hover:bg-white/80 hover:text-[#006233]'
                       }`}
                     >
                       <Icon
                         className={`w-3.5 h-3.5 ${
-                          active ? 'text-[#D4AF37]' : 'text-slate-500'
+                          active ? 'text-[#006233]' : 'text-slate-500'
                         }`}
                       />
                       {opt.label}
@@ -721,7 +721,7 @@ export function InteractiveMap({
                   onClick={() => handleSetColorMode('category')}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
                     activeColorMode === 'category'
-                      ? 'bg-[#2A1F10] text-white shadow-sm'
+                      ? 'bg-[#006233] text-white shadow-sm'
                       : 'text-slate-600 hover:bg-white/80'
                   }`}
                 >
@@ -732,7 +732,7 @@ export function InteractiveMap({
                   onClick={() => handleSetColorMode('status')}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
                     activeColorMode === 'status'
-                      ? 'bg-[#2A1F10] text-white shadow-sm'
+                      ? 'bg-[#006233] text-white shadow-sm'
                       : 'text-slate-600 hover:bg-white/80'
                   }`}
                 >
@@ -745,7 +745,7 @@ export function InteractiveMap({
           <div className="flex items-center gap-2">
             {tilesLoading && !tileError && (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#006233]" />
                 جاري تحميل الخريطة...
               </span>
             )}
@@ -789,7 +789,7 @@ export function InteractiveMap({
       )}
 
       {/* Main Map Frame */}
-      <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-[#EAE6DC] dark:bg-[#231A0E]">
+      <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-[#EAE6DC] dark:bg-[#004B27]">
         <div ref={containerRef} className={`relative w-full z-0 ${heightClass}`} />
 
         {/* Tile load failure fallback notice */}
@@ -804,7 +804,7 @@ export function InteractiveMap({
                 <button
                   type="button"
                   onClick={() => handleSelectBaseLayer('satellite')}
-                  className="px-2.5 py-1 rounded-md bg-[#D4AF37] text-[#231A0E] text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-md bg-[#006233] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
                 >
                   التبديل للقمر الصناعي
                 </button>
@@ -812,7 +812,7 @@ export function InteractiveMap({
               <button
                 type="button"
                 onClick={handleRetryTiles}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#231A0E] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#004B27] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
               >
                 <RefreshCw className="w-3 h-3" />
                 إعادة المحاولة
@@ -844,7 +844,7 @@ export function InteractiveMap({
                   onClick={() => handleToggleLayer(item.key)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[#2A1F10] text-white'
+                      ? 'bg-[#006233] text-white'
                       : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
                   }`}
                 >
@@ -854,7 +854,7 @@ export function InteractiveMap({
                   />
                   {item.label}
                   <span
-                    className={`tabular-nums text-[11px] ${active ? 'text-amber-100/80' : 'text-slate-400'}`}
+                    className={`tabular-nums text-[11px] ${active ? 'text-slate-300' : 'text-slate-400'}`}
                   >
                     {count}
                   </span>
@@ -872,10 +872,10 @@ export function InteractiveMap({
                 <button
                   type="button"
                   onClick={() => jumpToMunicipality('الكل')}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold text-[#2A1F10] hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold text-[#006233] hover:bg-slate-100 whitespace-nowrap cursor-pointer"
                   title="عرض كامل ولاية الوادي"
                 >
-                  <MapPin className="w-3 h-3 text-[#D4AF37]" />
+                  <MapPin className="w-3 h-3 text-[#006233]" />
                   كل الولاية
                 </button>
                 {CORE_MAP_MUNICIPALITIES.map((mun) => (
@@ -883,7 +883,7 @@ export function InteractiveMap({
                     key={mun}
                     type="button"
                     onClick={() => jumpToMunicipality(mun)}
-                    className="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-[#2A1F10] whitespace-nowrap cursor-pointer"
+                    className="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-[#006233] whitespace-nowrap cursor-pointer"
                   >
                     {mun}
                   </button>
@@ -905,7 +905,7 @@ export function InteractiveMap({
 
         {/* Picker helper hint */}
         {pickerMode && (
-          <div className="absolute top-3 right-3 z-[400] bg-[#2A1F10]/95 text-white px-3 py-1.5 rounded-lg text-xs font-medium shadow-md">
+          <div className="absolute top-3 right-3 z-[400] bg-[#006233]/95 text-white px-3 py-1.5 rounded-lg text-xs font-medium shadow-md">
             انقر على الخريطة لتحديد الموقع بدقة أو استخدم زر GPS
           </div>
         )}
@@ -931,7 +931,7 @@ export function InteractiveMap({
             )}
             <div className="flex items-center gap-2 bg-white/90 px-2.5 py-1 rounded-md border border-slate-200 text-[11px] text-slate-600 tabular-nums shadow-sm">
               <span>{FREE_TILE_CONFIG[baseLayer].label}</span>
-              <span aria-hidden="true" className="text-[#C8B280]">
+              <span aria-hidden="true" className="text-[#B8CCC0]">
                 ·
               </span>
               <span>33.3683° N, 6.8674° E</span>

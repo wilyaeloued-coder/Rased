@@ -47,10 +47,11 @@ export function AdminLoginView({
   return (
     <div
       dir="rtl"
-      className="no-print min-h-screen bg-[#FBF7EE] text-[#231A0E] flex flex-col items-center justify-center p-4"
+      className="no-print eloued-login-bg min-h-screen text-[#004B27] flex flex-col items-center justify-center p-4"
     >
-      <div className="w-full max-w-md bg-white border border-[#E6D5A8] rounded-2xl shadow-xl overflow-hidden">
-        <div className="relative bg-[#231A0E] text-white px-6 py-6 text-center space-y-2.5">
+      <div className="w-full max-w-md bg-white/95 backdrop-blur-sm border border-[#D7E2DC] rounded-2xl shadow-2xl overflow-hidden">
+        <div className="algeria-tricolor-rule w-full" />
+        <div className="relative bg-[#004B27] text-white px-6 py-6 text-center space-y-2.5">
           {onToggleTheme && (
             <button
               type="button"
@@ -61,12 +62,12 @@ export function AdminLoginView({
             >
               {isDark ? (
                 <>
-                  <Sun className="w-3.5 h-3.5 text-[#F0D06B]" />
+                  <Sun className="w-3.5 h-3.5 text-[#FFFFFF]" />
                   <span>نهاري</span>
                 </>
               ) : (
                 <>
-                  <Moon className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <Moon className="w-3.5 h-3.5 text-emerald-200" />
                   <span>ليلي</span>
                 </>
               )}
@@ -75,9 +76,12 @@ export function AdminLoginView({
           <div className="flex justify-center">
             <ElOuedEmblem className="w-16 h-16" variant="dark" />
           </div>
+          <div className="text-[11px] font-semibold text-white/80">
+            الجمهورية الجزائرية الديمقراطية الشعبية
+          </div>
           <h1 className="font-display text-xl font-extrabold">لوحة التحكم والمتابعة الإدارية</h1>
-          <p className="text-xs text-[#D4AF37] font-semibold">
-            رصد الوادي — خلية المتابعة الولائية
+          <p className="text-xs text-emerald-200 font-semibold">
+            رصد الوادي — ولاية الوادي
           </p>
         </div>
 
@@ -94,7 +98,7 @@ export function AdminLoginView({
             type="button"
             disabled={authBusy}
             onClick={() => void onGoogleLogin()}
-            className="w-full inline-flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#B89628] text-[#231A0E] text-sm font-extrabold transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full inline-flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-[#006233] hover:bg-[#004B27] text-white text-sm font-extrabold transition-colors cursor-pointer disabled:opacity-60"
           >
             {authBusy ? (
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -122,7 +126,7 @@ export function AdminLoginView({
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="admin"
                 autoComplete="username"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-[#FDFBF5] focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-[#EDF2EF] focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#006233]/50"
                 required
               />
             </div>
@@ -137,21 +141,21 @@ export function AdminLoginView({
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="•••••"
                 autoComplete="current-password"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-[#FDFBF5] focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-[#EDF2EF] focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#006233]/50"
                 required
               />
             </div>
 
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#231A0E] hover:bg-[#3A2B16] text-white text-sm font-bold transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#004B27] hover:bg-[#00391D] text-white text-sm font-bold transition-colors cursor-pointer"
             >
-              <KeyRound className="w-4 h-4 text-[#D4AF37]" />
+              <KeyRound className="w-4 h-4 text-emerald-200" />
               دخول وضع المعاينة المحلي
             </button>
 
-            <div className="bg-[#FDFBF5] border border-[#E6D5A8] rounded-xl px-3.5 py-2.5 text-[11px] text-slate-600 text-center">
-              <ShieldCheck className="w-3.5 h-3.5 inline ml-1 text-[#D4AF37]" />
+            <div className="bg-[#EDF2EF] border border-[#D7E2DC] rounded-xl px-3.5 py-2.5 text-[11px] text-slate-600 text-center">
+              <ShieldCheck className="w-3.5 h-3.5 inline ml-1 text-[#006233]" />
               بيانات المعاينة (قراءة فقط): <strong dir="ltr">admin</strong> · <strong dir="ltr">admin</strong>
               <div className="text-[10px] text-amber-800 font-semibold mt-1">
                 لتحديث حالة البلاغات وإرفاق صور بعد العملية ومزامنتها للمواطن، استخدم زر الدخول بحساب Google أعلاه.
@@ -162,7 +166,7 @@ export function AdminLoginView({
           <button
             type="button"
             onClick={onBackToPortal}
-            className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#231A0E] pt-1 cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#004B27] pt-1 cursor-pointer"
           >
             <ArrowRight className="w-3.5 h-3.5" />
             العودة إلى بوابة التبليغ وتتبع البلاغات

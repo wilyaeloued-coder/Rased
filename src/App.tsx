@@ -893,22 +893,22 @@ export default function App() {
 
   // Sidebar Content
   const renderSidebarContent = () => (
-    <div className="flex flex-col h-full bg-[#231A0E] text-white">
+    <div className="flex flex-col h-full bg-[#004B27] text-white">
       {/* Official El Oued Heritage Brand Block */}
-      <div className="px-5 py-5 border-b border-[#D4AF37]/20">
+      <div className="px-5 py-5 border-b border-[#006233]/20">
         <div className="flex items-center gap-3">
           <ElOuedEmblem className="w-11 h-11 shrink-0" variant="dark" />
           <div className="min-w-0">
             <div className="font-display text-lg font-extrabold tracking-tight text-white leading-none">
               رصد الوادي
             </div>
-            <div className="text-[11px] text-[#D4AF37] font-semibold mt-1 truncate">
+            <div className="text-[11px] text-emerald-200 font-semibold mt-1 truncate">
               مدينة الألف قبة وقبة
             </div>
           </div>
         </div>
         <div className="eloued-gold-rule my-3" />
-        <div className="text-[11px] text-amber-100/80 leading-relaxed">
+        <div className="text-[11px] text-slate-300 leading-relaxed">
           المنظومة الولائية الرسمية لمتابعة النظافة والإنارة والتشجير
         </div>
       </div>
@@ -928,8 +928,8 @@ export default function App() {
               }}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? 'bg-[#D4AF37] text-[#231A0E]'
-                  : 'text-amber-100/80 hover:bg-white/10 hover:text-white'
+                  ? 'bg-[#006233] text-white'
+                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -947,9 +947,9 @@ export default function App() {
             setMobileMenuOpen(false);
             navigatePortal('report');
           }}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/40 text-[#FCEAB0] text-xs font-bold transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/25 text-white text-xs font-bold transition-colors cursor-pointer"
         >
-          <Megaphone className="w-4 h-4 text-[#D4AF37] shrink-0" />
+          <Megaphone className="w-4 h-4 text-emerald-200 shrink-0" />
           <span>بوابة التبليغ والتتبع (المواطن)</span>
         </button>
 
@@ -961,9 +961,9 @@ export default function App() {
             setIsDataModalOpen(true);
             setMobileMenuOpen(false);
           }}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-amber-50/90 text-xs font-semibold transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
         >
-          <Database className="w-4 h-4 text-[#D4AF37] shrink-0" />
+          <Database className="w-4 h-4 text-emerald-200 shrink-0" />
           <span>البيانات والتقارير (JSON / CSV)</span>
         </button>
 
@@ -972,9 +972,9 @@ export default function App() {
           onClick={() => {
             window.print();
           }}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-amber-50/90 text-xs font-semibold transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
         >
-          <Printer className="w-4 h-4 text-amber-100/80 shrink-0" />
+          <Printer className="w-4 h-4 text-slate-300 shrink-0" />
           <span>طباعة التقرير التنفيذي</span>
         </button>
 
@@ -989,12 +989,12 @@ export default function App() {
                 </>
               ) : cloudReadActive ? (
                 <>
-                  <Cloud className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <Cloud className="w-3.5 h-3.5 text-emerald-300" />
                   عرض مباشر من القاعدة
                 </>
               ) : (
                 <>
-                  <CloudOff className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <CloudOff className="w-3.5 h-3.5 text-[#006233]" />
                   وضع المعاينة المحلي
                 </>
               )}
@@ -1033,13 +1033,13 @@ export default function App() {
             className={`fixed bottom-20 md:bottom-5 left-5 z-[1200] no-print flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl border text-xs font-semibold ${
               toastMsg.kind === 'err'
                 ? 'bg-[#7F1D1D] text-white border-red-400/50'
-                : 'bg-[#231A0E] text-white border-[#D4AF37]/50'
+                : 'bg-[#004B27] text-white border-[#006233]/50'
             }`}
           >
             {toastMsg.kind === 'err' ? (
               <AlertCircle className="w-4 h-4 text-red-300 shrink-0" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-[#006233] shrink-0" />
             )}
             <span>{toastMsg.text}</span>
           </div>
@@ -1066,9 +1066,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FBF7EE] text-[#231A0E]">
+    <div className="min-h-screen bg-[#F4F7F5] text-[#004B27]">
       {/* Main Interactive Shell (hidden when printing) */}
-      <div className="no-print flex min-h-screen">
+      <div className="no-print eloued-bg-surface flex min-h-screen">
         {/* Desktop Sidebar */}
         {!presentationMode && (
           <aside className="hidden lg:block w-[270px] shrink-0 sticky top-0 h-screen">
@@ -1080,14 +1080,14 @@ export default function App() {
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-[1050] lg:hidden flex">
             <div
-              className="absolute inset-0 bg-[#110D07]/70"
+              className="absolute inset-0 bg-[#06130C]/70"
               onClick={() => setMobileMenuOpen(false)}
             />
             <aside className="relative w-[276px] max-w-[85vw] h-full shadow-2xl z-10">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="absolute top-3 left-3 p-1.5 rounded-lg text-amber-100/80 hover:bg-white/10 z-20 cursor-pointer"
+                className="absolute top-3 left-3 p-1.5 rounded-lg text-slate-300 hover:bg-white/10 z-20 cursor-pointer"
                 aria-label="إغلاق القائمة"
               >
                 <X className="w-5 h-5" />
@@ -1099,14 +1099,16 @@ export default function App() {
 
         {/* Main Workspace Column */}
         <div className="flex-1 min-w-0 flex flex-col">
-          {/* Executive Top Bar */}
-          <header className="sticky top-0 z-30 bg-[#231A0E] text-white border-b border-[#D4AF37]/30 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          {/* Executive Top Bar with Algerian Tricolor Accent */}
+          <div className="sticky top-0 z-30">
+            <div className="algeria-tricolor-rule w-full" />
+            <header className="bg-[#004B27] text-white border-b border-white/10 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {!presentationMode && (
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
-                  className="lg:hidden p-2 rounded-lg text-amber-50/90 hover:bg-white/10 shrink-0 cursor-pointer"
+                  className="lg:hidden p-2 rounded-lg text-slate-200 hover:bg-white/10 shrink-0 cursor-pointer"
                   aria-label="فتح القائمة الجانبية"
                 >
                   <Menu className="w-5 h-5" />
@@ -1133,8 +1135,8 @@ export default function App() {
                       onClick={() => setActiveSection(item.id)}
                       className={`px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap cursor-pointer ${
                         activeSection === item.id
-                          ? 'bg-[#D4AF37] text-[#231A0E]'
-                          : 'text-amber-50/90 hover:text-white'
+                          ? 'bg-[#006233] text-white'
+                          : 'text-slate-200 hover:text-white'
                       }`}
                     >
                       {item.shortLabel}
@@ -1156,7 +1158,7 @@ export default function App() {
                         : 'تسجيل الخروج من وضع الإدارة المحلي'
                     }
                   >
-                    <LogOut className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                    <LogOut className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
                     <span className="hidden md:inline max-w-[110px] truncate">
                       {user ? actorName : 'خروج'}
                     </span>
@@ -1166,12 +1168,12 @@ export default function App() {
                     type="button"
                     disabled={authBusy}
                     onClick={() => void signInWithGoogle()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4AF37]/60 bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 text-[#FCEAB0] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/30 bg-white/15 hover:bg-white/25 text-white text-xs font-bold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60"
                   >
                     {authBusy ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                     ) : (
-                      <LogIn className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                      <LogIn className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
                     )}
                     <span className="hidden sm:inline">دخول سحابي</span>
                   </button>
@@ -1188,12 +1190,12 @@ export default function App() {
               >
                 {isDark ? (
                   <>
-                    <Sun className="w-4 h-4 text-[#F0D06B] shrink-0" />
+                    <Sun className="w-4 h-4 text-[#FFFFFF] shrink-0" />
                     <span className="hidden md:inline">نهاري</span>
                   </>
                 ) : (
                   <>
-                    <Moon className="w-4 h-4 text-[#D4AF37] shrink-0" />
+                    <Moon className="w-4 h-4 text-emerald-200 shrink-0" />
                     <span className="hidden md:inline">ليلي</span>
                   </>
                 )}
@@ -1204,7 +1206,7 @@ export default function App() {
                 onClick={() => setPresentationMode((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                   presentationMode
-                    ? 'bg-[#D4AF37] text-[#231A0E] hover:bg-[#B89628]'
+                    ? 'bg-[#006233] text-white hover:bg-[#004B27]'
                     : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
                 title="تفعيل أو إنهاء وضع العرض التنفيذي للشاشات الكبرى"
@@ -1234,7 +1236,7 @@ export default function App() {
                           : 'cleanliness'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D4AF37] hover:bg-[#B89628] text-[#231A0E] text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-emerald-50 text-[#004B27] text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer shadow-xs"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
                   <span className="hidden sm:inline">إضافة بلاغ</span>
@@ -1242,6 +1244,7 @@ export default function App() {
               )}
             </div>
           </header>
+          </div>
 
           {/* Offline Notice */}
           <OfflineIndicator />
@@ -1272,21 +1275,21 @@ export default function App() {
 
           {/* Local Preview Admin Banner when viewing live Firestore records */}
           {!cloudMode && localAdminAuth && cloudReadActive && !presentationMode && (
-            <div className="bg-[#FDFBF5] border-b-2 border-[#D4AF37] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#231A0E]">
+            <div className="bg-[#EDF2EF] border-b-2 border-[#006233] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#004B27]">
               <span className="font-semibold">
-                <strong className="text-[#9A7418]">وضع قراءة فقط:</strong>{' '}
+                <strong className="text-[#006233]">وضع قراءة فقط:</strong>{' '}
                 تظهر البلاغات الواردة من المواطنين مباشرة، لكن لتعديل الحالة وإضافة التوجيهات أو صور ما بعد العملية ومزامنتها للمواطن، سجّل الدخول بحساب Google.
               </span>
               <button
                 type="button"
                 disabled={authBusy}
                 onClick={() => void signInWithGoogle()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#231A0E] hover:bg-[#3A2B16] text-[#FCEAB0] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#004B27] hover:bg-[#00391D] text-[#FFFFFF] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
               >
                 {authBusy ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#006233]" />
                 ) : (
-                  <LogIn className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <LogIn className="w-3.5 h-3.5 text-[#006233]" />
                 )}
                 دخول سحابي (Google) لتفعيل المزامنة
               </button>
@@ -1303,12 +1306,12 @@ export default function App() {
                 type="button"
                 disabled={syncingLocal}
                 onClick={() => void handleSyncLocalToCloud()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#231A0E] hover:bg-[#3A2B16] text-[#FCEAB0] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#004B27] hover:bg-[#00391D] text-[#FFFFFF] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
               >
                 {syncingLocal ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#006233]" />
                 ) : (
-                  <Upload className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <Upload className="w-3.5 h-3.5 text-[#006233]" />
                 )}
                 {syncingLocal ? 'جاري الرفع...' : 'رفع البلاغات لقاعدة البيانات'}
               </button>
@@ -1317,7 +1320,7 @@ export default function App() {
 
           {/* Clean Empty Cloud DB Notice */}
           {cloudIsEmpty && !presentationMode && (
-            <div className="bg-[#FDFBF5] border-b border-[#E6D5A8] px-4 sm:px-6 py-2.5 text-xs text-[#231A0E]">
+            <div className="bg-[#EDF2EF] border-b border-[#D7E2DC] px-4 sm:px-6 py-2.5 text-xs text-[#004B27]">
               <strong className="font-display">قاعدة البيانات السحابية متصلة وفارغة وجاهزة للعمل.</strong>{' '}
               يمكنك بدء استقبال بلاغات المواطنين أو إضافة أول رصد ميداني مباشرة.
             </div>
@@ -1325,7 +1328,7 @@ export default function App() {
 
           {/* Global Filter Bar (hidden on Audit & Reports sections which manage their own filters) */}
           {activeSection !== 'audit' && activeSection !== 'reports' && (
-            <div className="bg-white border-b border-[#E6D5A8] px-4 sm:px-6 py-3">
+            <div className="bg-white border-b border-[#D7E2DC] px-4 sm:px-6 py-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative flex-1 min-w-[200px] max-w-md">
                   <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1336,7 +1339,7 @@ export default function App() {
                       setFilters((prev) => ({ ...prev, search: e.target.value }))
                     }
                     placeholder="بحث برمز النقطة، الحي، الشارع، أو الجهة المكلفة..."
-                    className="w-full pr-9 pl-3 py-1.5 rounded-lg border border-slate-300 bg-[#FDFBF5] focus:bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40 focus:border-[#D4AF37]"
+                    className="w-full pr-9 pl-3 py-1.5 rounded-lg border border-slate-300 bg-[#EDF2EF] focus:bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#006233]/40 focus:border-[#006233]"
                   />
                 </div>
 
@@ -1350,7 +1353,7 @@ export default function App() {
                     }))
                   }
                   aria-label="تصفية حسب البلدية"
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#231A0E] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#004B27] focus:outline-none focus:ring-2 focus:ring-[#006233]/40 cursor-pointer"
                 >
                   <option value="الكل">جميع بلديات الولاية</option>
                   {MUNICIPALITIES.map((mun) => (
@@ -1366,7 +1369,7 @@ export default function App() {
                     setFilters((prev) => ({ ...prev, neighborhood: e.target.value }))
                   }
                   aria-label="تصفية حسب الحي"
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#006233]/40 cursor-pointer"
                 >
                   <option value="الكل">كل الأحياء</option>
                   {availableNeighborhoods.map((n) => (
@@ -1385,7 +1388,7 @@ export default function App() {
                     }))
                   }
                   aria-label="تصفية حسب الحالة"
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#006233]/40 cursor-pointer"
                 >
                   <option value="الكل">كل الحالات</option>
                   <option value="new">جديد</option>
@@ -1416,15 +1419,15 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => window.location.reload()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-[#FDFBF5] text-slate-700 font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-[#EDF2EF] text-slate-700 font-semibold cursor-pointer"
                     title="تحديث البيانات المباشرة"
                   >
-                    <RefreshCw className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <RefreshCw className="w-3.5 h-3.5 text-[#006233]" />
                     <span className="hidden sm:inline">تحديث</span>
                   </button>
                   <div className="hidden xl:flex items-center gap-1.5">
                     <span>السجلات المعروضة:</span>
-                    <strong className="text-[#231A0E]">{filteredRecords.length}</strong>
+                    <strong className="text-[#004B27]">{filteredRecords.length}</strong>
                   </div>
                 </div>
               </div>
@@ -1561,13 +1564,13 @@ export default function App() {
           className={`fixed bottom-5 left-5 z-[1200] no-print flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl border text-xs font-semibold ${
             toastMsg.kind === 'err'
               ? 'bg-[#7F1D1D] text-white border-red-400/50'
-              : 'bg-[#231A0E] text-white border-[#D4AF37]/50'
+              : 'bg-[#004B27] text-white border-[#006233]/50'
           }`}
         >
           {toastMsg.kind === 'err' ? (
             <AlertCircle className="w-4 h-4 text-red-300 shrink-0" />
           ) : (
-            <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#006233] shrink-0" />
           )}
           <span>{toastMsg.text}</span>
         </div>

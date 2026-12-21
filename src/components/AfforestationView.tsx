@@ -39,7 +39,7 @@ export function AfforestationView({
       {/* Header Toolbar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#2A1F10]">
+          <h2 className="font-display text-lg font-bold text-[#006233]">
             التشجير والمساحات الخضراء
           </h2>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
@@ -64,7 +64,7 @@ export function AfforestationView({
           <button
             type="button"
             onClick={onOpenAddModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2A1F10] hover:bg-[#3A2B16] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#006233] hover:bg-[#00391D] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             إضافة موقع تشجير
@@ -76,7 +76,7 @@ export function AfforestationView({
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs text-slate-500 font-medium">إجمالي الأشجار المغروسة</div>
-          <div className="font-display text-2xl font-extrabold text-[#2A1F10] tabular-nums mt-1">
+          <div className="font-display text-2xl font-extrabold text-[#006233] tabular-nums mt-1">
             {totalPlanted}
           </div>
         </div>
@@ -157,7 +157,7 @@ export function AfforestationView({
                     <button
                       type="button"
                       onClick={() => onSelectRecord(rec)}
-                      className="text-right font-display text-sm font-bold text-[#2A1F10] hover:text-[#9A7418] leading-snug cursor-pointer"
+                      className="text-right font-display text-sm font-bold text-[#006233] hover:text-[#006233] leading-snug cursor-pointer"
                     >
                       {rec.title}
                     </button>
@@ -187,7 +187,7 @@ export function AfforestationView({
                   </div>
 
                   {/* Irrigation date */}
-                  <div className="flex items-center justify-between text-xs text-slate-600 bg-[#F8FAFC] border border-slate-100 rounded-lg px-3 py-2 tabular-nums">
+                  <div className="flex items-center justify-between text-xs text-slate-600 bg-[#F4F7F5] border border-slate-100 rounded-lg px-3 py-2 tabular-nums">
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <Droplets className="w-3.5 h-3.5 text-sky-600" />
                       آخر سقي:{' '}
