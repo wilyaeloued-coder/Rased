@@ -75,9 +75,7 @@ export type NavigationSection =
   | 'cleanliness'
   | 'lighting'
   | 'afforestation'
-  | 'map'
-  | 'reports'
-  | 'audit';
+  | 'map';
 
 export type AppPortalRoute = 'report' | 'track';
 

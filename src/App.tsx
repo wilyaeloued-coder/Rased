@@ -72,8 +72,6 @@ import { CleanlinessView } from './components/CleanlinessView';
 import { LightingView } from './components/LightingView';
 import { AfforestationView } from './components/AfforestationView';
 import { FullMapView } from './components/FullMapView';
-import { AuditLogView } from './components/AuditLogView';
-import { AdminReportsView } from './components/AdminReportsView';
 import { CitizenPortal } from './components/CitizenPortal';
 import { RecordDetailDrawer } from './components/RecordDetailDrawer';
 import { AddRecordModal } from './components/AddRecordModal';
@@ -122,8 +120,6 @@ const NAV_ITEMS: Array<{
   { id: 'lighting', label: 'الإنارة العمومية', shortLabel: 'الإنارة', icon: Lightbulb },
   { id: 'afforestation', label: 'التشجير والمساحات الخضراء', shortLabel: 'التشجير', icon: Trees },
   { id: 'map', label: 'الخريطة الميدانية الشاملة', shortLabel: 'الخريطة', icon: MapIcon },
-  { id: 'reports', label: 'إدارة البلاغات والتقارير', shortLabel: 'التقارير', icon: FileSpreadsheet },
-  { id: 'audit', label: 'سجل التدقيق والمتابعة', shortLabel: 'التدقيق', icon: ClipboardList },
 ];
 
 type PhotoOverrideMap = Record<string, { beforeImage?: string; afterImage?: string }>;
@@ -1005,11 +1001,6 @@ export default function App() {
             >
               <Icon className="w-4 h-4 shrink-0" />
               <span className="truncate flex-1 text-right">{item.label}</span>
-              {item.id === 'reports' && pendingReviewCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[#00391D] text-[10px] font-extrabold tabular-nums">
-                  {pendingReviewCount}
-                </span>
-              )}
             </button>
           );
         })}
@@ -1345,9 +1336,8 @@ export default function App() {
             </div>
           )}
 
-          {/* Global Filter Bar (hidden on Audit & Reports sections which manage their own filters) */}
-          {activeSection !== 'audit' && activeSection !== 'reports' && (
-            <div className="bg-white border-b border-[#D7E2DC] px-4 sm:px-6 py-3">
+          {/* Global Filter Bar */}
+          <div className="bg-white border-b border-[#D7E2DC] px-4 sm:px-6 py-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative flex-1 min-w-[200px] max-w-md">
                   <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1450,8 +1440,7 @@ export default function App() {
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+          </div>
 
           {/* Active Page Viewport */}
           <main className={`flex-1 ${presentationMode ? 'p-5 sm:p-6' : 'p-4 sm:p-6'} max-w-[1600px] w-full mx-auto`}>
@@ -1503,33 +1492,7 @@ export default function App() {
               />
             )}
 
-            {activeSection === 'reports' && (
-              <AdminReportsView
-                records={records}
-                rejectedAttempts={rejectedAttempts}
-                onSelectRecord={(rec) => setSelectedRecordId(rec.id)}
-                onUpdateStatus={(id, s) => void handleUpdateStatus(id, s)}
-                onUpdateDetails={(id, updates) => void handleUpdateDetails(id, updates)}
-                onUpdateImage={handleUpdateImage}
-                onImportRecords={handleImportRecords}
-                onApprovePending={handleApprovePending}
-                onRejectPending={(rec) => void handleRejectPending(rec)}
-                onClearLocalRejections={handleClearLocalRejections}
-                onPrintReport={() => window.print()}
-                cloudMode={cloudMode}
-                cloudReadActive={cloudReadActive}
-                isAdmin={isAdmin}
-                currentUserId={user?.id || null}
-              />
-            )}
 
-            {activeSection === 'audit' && (
-              <AuditLogView
-                logs={auditLogs}
-                cloudMode={cloudMode}
-                isAdmin={isAdmin}
-              />
-            )}
           </main>
         </div>
       </div>
