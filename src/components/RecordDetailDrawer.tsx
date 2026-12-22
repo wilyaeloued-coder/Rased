@@ -18,11 +18,12 @@ import {
   Camera,
   Loader2,
   ShieldAlert,
+  Download,
 } from 'lucide-react';
 import type { FieldRecord, RecordStatus } from '../types/rasd';
 import { compressImageForCloud } from '../utils/image';
 import { validateImageFileRules } from '../utils/moderation';
-import { getFieldMediaFromCloud } from '../services/firestoreService';
+import { getFieldMediaFromCloud, getSignedAttachmentUrl } from '../services/supabaseService';
 import {
   formatArabicDateTime,
   formatArabicDate,
@@ -96,14 +97,14 @@ export function RecordDetailDrawer({
     }
   }, [record?.id]);
 
-  // Lazy-load compressed before/after media from Firestore subcollection when flagged
+  // Lazy-load signed URLs from private Supabase Storage (rased-attachments)
   useEffect(() => {
     if (!record || !cloudReadActive) return;
     let cancelled = false;
 
-    if (record.hasBeforeImage && !record.beforeImage) {
+    if (record.hasBeforeImage || record.beforeImage) {
       setLoadingBefore(true);
-      void getFieldMediaFromCloud(record.id, 'before')
+      void getFieldMediaFromCloud(record, 'before')
         .then((url) => {
           if (!cancelled && url) setCloudBeforeUrl(url);
         })
@@ -114,9 +115,9 @@ export function RecordDetailDrawer({
       setLoadingBefore(false);
     }
 
-    if (record.hasAfterImage && !record.afterImage) {
+    if (record.hasAfterImage || record.afterImage) {
       setLoadingAfter(true);
-      void getFieldMediaFromCloud(record.id, 'after')
+      void getFieldMediaFromCloud(record, 'after')
         .then((url) => {
           if (!cancelled && url) setCloudAfterUrl(url);
         })
@@ -159,17 +160,37 @@ export function RecordDetailDrawer({
   };
 
   const isLockedForUser = cloudMode && !isAdmin && record.status === 'completed';
-  const canDelete =
-    !cloudMode ||
-    isAdmin ||
-    (record.ownerId === currentUserId && record.status !== 'completed');
+  // Requirement: Deletion strictly permitted for admin only when synced to Supabase
+  const canDelete = !cloudMode || isAdmin;
+  void currentUserId;
 
   const elapsed = getElapsedHours(record.reportedAt);
   const survival = getSurvivalRate(record);
   const irrigationDays = getDaysSince(record.lastIrrigationDate);
 
-  const effectiveBeforeImage = record.beforeImage || cloudBeforeUrl || undefined;
-  const effectiveAfterImage = record.afterImage || cloudAfterUrl || undefined;
+  const effectiveBeforeImage = cloudBeforeUrl || record.beforeImage || undefined;
+  const effectiveAfterImage = cloudAfterUrl || record.afterImage || undefined;
+
+  const handleDownloadAttachment = async (slot: 'before' | 'after') => {
+    const rawRef = slot === 'before' ? record.beforeImage : record.afterImage;
+    const fallbackUrl = slot === 'before' ? effectiveBeforeImage : effectiveAfterImage;
+    const filename = `${record.code}-${slot}.jpg`;
+    const downloadUrl =
+      (rawRef
+        ? await getSignedAttachmentUrl(rawRef, {
+            downloadName: filename,
+            recordCode: record.code,
+          })
+        : null) || fallbackUrl;
+    if (!downloadUrl) return;
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    a.download = filename;
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
 
   const handleFileChange = async (which: 'before' | 'after', e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -592,24 +613,37 @@ export function RecordDetailDrawer({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
                   <span>قبل التدخل</span>
-                  {!isLockedForUser && (
-                    <label className="inline-flex items-center gap-1 text-[#006233] hover:text-[#004B27] cursor-pointer">
-                      {uploadingSlot === 'before' ? (
-                        <Loader2 className="w-3 h-3 animate-spin text-[#006233]" />
-                      ) : (
-                        <Camera className="w-3 h-3 text-[#006233]" />
-                      )}
-                      {uploadingSlot === 'before' ? 'جاري الرفع...' : 'تحديث'}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        capture="environment"
-                        disabled={uploadingSlot !== null}
-                        className="hidden"
-                        onChange={(e) => void handleFileChange('before', e)}
-                      />
-                    </label>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {effectiveBeforeImage && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadAttachment('before')}
+                        className="inline-flex items-center gap-1 text-slate-600 hover:text-[#004B27] cursor-pointer"
+                        title="تحميل الصورة"
+                      >
+                        <Download className="w-3 h-3" />
+                        تحميل
+                      </button>
+                    )}
+                    {!isLockedForUser && (
+                      <label className="inline-flex items-center gap-1 text-[#006233] hover:text-[#004B27] cursor-pointer">
+                        {uploadingSlot === 'before' ? (
+                          <Loader2 className="w-3 h-3 animate-spin text-[#006233]" />
+                        ) : (
+                          <Camera className="w-3 h-3 text-[#006233]" />
+                        )}
+                        {uploadingSlot === 'before' ? 'جاري الرفع...' : 'تحديث'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          capture="environment"
+                          disabled={uploadingSlot !== null}
+                          className="hidden"
+                          onChange={(e) => void handleFileChange('before', e)}
+                        />
+                      </label>
+                    )}
+                  </div>
                 </div>
                 {loadingBefore ? (
                   <div className="w-full h-36 rounded-lg border border-slate-200 bg-[#EDF2EF] flex items-center justify-center gap-2 text-xs text-slate-500">
@@ -630,28 +664,41 @@ export function RecordDetailDrawer({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
                   <span>بعد العملية / التدخل</span>
-                  {!isLockedForUser && (
-                    <label className="inline-flex items-center gap-1 text-[#006233] hover:text-[#004B27] cursor-pointer font-bold">
-                      {uploadingSlot === 'after' ? (
-                        <Loader2 className="w-3 h-3 animate-spin text-[#006233]" />
-                      ) : (
-                        <Upload className="w-3 h-3 text-[#006233]" />
-                      )}
-                      {uploadingSlot === 'after'
-                        ? 'جاري الرفع...'
-                        : effectiveAfterImage
-                          ? 'تغيير الصورة'
-                          : 'إرفاق صورة'}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        capture="environment"
-                        disabled={uploadingSlot !== null}
-                        className="hidden"
-                        onChange={(e) => void handleFileChange('after', e)}
-                      />
-                    </label>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {effectiveAfterImage && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadAttachment('after')}
+                        className="inline-flex items-center gap-1 text-slate-600 hover:text-[#004B27] cursor-pointer"
+                        title="تحميل الصورة"
+                      >
+                        <Download className="w-3 h-3" />
+                        تحميل
+                      </button>
+                    )}
+                    {!isLockedForUser && (
+                      <label className="inline-flex items-center gap-1 text-[#006233] hover:text-[#004B27] cursor-pointer font-bold">
+                        {uploadingSlot === 'after' ? (
+                          <Loader2 className="w-3 h-3 animate-spin text-[#006233]" />
+                        ) : (
+                          <Upload className="w-3 h-3 text-[#006233]" />
+                        )}
+                        {uploadingSlot === 'after'
+                          ? 'جاري الرفع...'
+                          : effectiveAfterImage
+                            ? 'تغيير الصورة'
+                            : 'إرفاق صورة'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          capture="environment"
+                          disabled={uploadingSlot !== null}
+                          className="hidden"
+                          onChange={(e) => void handleFileChange('after', e)}
+                        />
+                      </label>
+                    )}
+                  </div>
                 </div>
                 {loadingAfter ? (
                   <div className="w-full h-36 rounded-lg border border-slate-200 bg-[#EDF2EF] flex items-center justify-center gap-2 text-xs text-slate-500">
@@ -669,7 +716,7 @@ export function RecordDetailDrawer({
               </div>
             </div>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              تُضغط الصور تلقائياً وتُعرض للمواطن في صفحة تتبع البلاغ فور حفظها سحابياً.
+              تُضغط الصور تلقائياً وتُحفظ في مساحة التخزين الخاصة وتُعرض بروابط موقعة مؤقتاً.
             </p>
           </div>
         </div>
@@ -678,7 +725,7 @@ export function RecordDetailDrawer({
         <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
           {!canDelete ? (
             <span className="text-[11px] text-slate-400 font-medium">
-              الحذف متاح لمنشئ البلاغ قبل الإغلاق أو للمشرف
+              حذف البلاغات متاح للمسؤول العام (admin) فقط
             </span>
           ) : !confirmDelete ? (
             <button

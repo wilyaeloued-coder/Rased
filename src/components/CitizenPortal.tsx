@@ -45,7 +45,7 @@ import {
 import {
   getFieldMediaFromCloud,
   getFieldRecordByCodeFromCloud,
-} from '../services/firestoreService';
+} from '../services/supabaseService';
 import { ElOuedEmblem } from './ElOuedEmblem';
 import { InteractiveMap } from './InteractiveMap';
 import {
@@ -202,7 +202,7 @@ export function CitizenPortal({
     return cloudTrackedRecord;
   }, [cloudTrackedRecord, localTrackedMatch]);
 
-  // Fetch before & after intervention photos from Firestore /media subcollection
+  // Fetch before & after intervention signed URLs from private Supabase Storage
   useEffect(() => {
     setTrackedBeforeUrl(null);
     setTrackedAfterUrl(null);
@@ -211,8 +211,8 @@ export function CitizenPortal({
       return;
     }
 
-    const needBefore = Boolean(trackedRecord.hasBeforeImage && !trackedRecord.beforeImage);
-    const needAfter = Boolean(trackedRecord.hasAfterImage && !trackedRecord.afterImage);
+    const needBefore = Boolean(trackedRecord.hasBeforeImage || trackedRecord.beforeImage);
+    const needAfter = Boolean(trackedRecord.hasAfterImage || trackedRecord.afterImage);
     if (!needBefore && !needAfter) {
       setLoadingTrackedMedia(false);
       return;
@@ -221,8 +221,8 @@ export function CitizenPortal({
     let cancelled = false;
     setLoadingTrackedMedia(true);
     void Promise.all([
-      needBefore ? getFieldMediaFromCloud(trackedRecord.id, 'before') : Promise.resolve(null),
-      needAfter ? getFieldMediaFromCloud(trackedRecord.id, 'after') : Promise.resolve(null),
+      needBefore ? getFieldMediaFromCloud(trackedRecord, 'before') : Promise.resolve(null),
+      needAfter ? getFieldMediaFromCloud(trackedRecord, 'after') : Promise.resolve(null),
     ])
       .then(([beforeUrl, afterUrl]) => {
         if (cancelled) return;
@@ -245,8 +245,8 @@ export function CitizenPortal({
     cloudReadActive,
   ]);
 
-  const effectiveTrackedBefore = trackedRecord?.beforeImage || trackedBeforeUrl || undefined;
-  const effectiveTrackedAfter = trackedRecord?.afterImage || trackedAfterUrl || undefined;
+  const effectiveTrackedBefore = trackedBeforeUrl || trackedRecord?.beforeImage || undefined;
+  const effectiveTrackedAfter = trackedAfterUrl || trackedRecord?.afterImage || undefined;
 
   const quickTrackSamples = useMemo(() => records.slice(0, 4), [records]);
 

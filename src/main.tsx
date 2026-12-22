@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { FirebaseProvider } from './contexts/AuthContext';
+import { AuthProvider } from './contexts/AuthContext';
 import App from './App.tsx';
 import './index.css';
 
@@ -15,9 +15,9 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <FirebaseProvider>
+      <AuthProvider>
         <App />
-      </FirebaseProvider>
+      </AuthProvider>
     </ErrorBoundary>
   </StrictMode>
 );

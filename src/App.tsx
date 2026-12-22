@@ -16,7 +16,6 @@ import {
   X,
   RotateCcw,
   CheckCircle2,
-  LogIn,
   LogOut,
   Cloud,
   CloudOff,
@@ -67,7 +66,7 @@ import {
   subscribeRejectedAttempts,
   updateFieldRecordDetailsInCloud,
   updateFieldRecordStatusInCloud,
-} from './services/firestoreService';
+} from './services/supabaseService';
 import { OverviewView } from './components/OverviewView';
 import { CleanlinessView } from './components/CleanlinessView';
 import { LightingView } from './components/LightingView';
@@ -87,7 +86,6 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { useTheme } from './hooks/useTheme';
 
 const LOCAL_PHOTO_OVERRIDES_KEY = 'rasd_eloued_local_photos_v2';
-const LOCAL_ADMIN_AUTH_KEY = 'rasd_local_admin_auth_v1';
 
 function parsePortalRoute(): { route: AppPortalRoute; code: string } {
   if (typeof window === 'undefined') return { route: 'report', code: '' };
@@ -116,14 +114,6 @@ function parsePortalRoute(): { route: AppPortalRoute; code: string } {
     return { route: 'track', code: pathCode };
   }
   return { route: 'report', code: '' };
-}
-
-function loadLocalAdminAuth(): boolean {
-  try {
-    return sessionStorage.getItem(LOCAL_ADMIN_AUTH_KEY) === 'true';
-  } catch {
-    return false;
-  }
 }
 
 const NAV_ITEMS: Array<{
@@ -167,16 +157,22 @@ export default function App() {
     profile,
     authReady,
     isAdmin,
+    isStaff,
     isVerified,
+    isPasswordRecovery,
     cloudReachable,
+    supabaseConfigured,
     authBusy,
     authError,
-    signInWithGoogle,
+    authNotice,
+    signInWithEmail,
+    requestPasswordReset,
+    completePasswordReset,
     signOutUser,
     clearAuthError,
   } = useAuth();
 
-  // Local state (used seamlessly when signed out / offline preview)
+  // Local state (used when Supabase is offline or unconfigured)
   const [localRecords, setLocalRecords] = useState<FieldRecord[]>(() => loadRecords());
   const [localAuditLogs, setLocalAuditLogs] = useState<AuditLogEntry[]>([]);
   const [localRejectedAttempts, setLocalRejectedAttempts] = useState<RejectedAttemptRecord[]>(() =>
@@ -184,17 +180,16 @@ export default function App() {
   );
   const [photoOverrides, setPhotoOverrides] = useState<PhotoOverrideMap>(() => loadPhotoOverrides());
 
-  // Cloud Firestore state (active when authenticated + verified)
+  // Cloud Supabase state (active when connected + authenticated staff)
   const [cloudRecords, setCloudRecords] = useState<FieldRecord[] | null>(null);
   const [cloudAuditLogs, setCloudAuditLogs] = useState<AuditLogEntry[]>([]);
   const [cloudRejectedAttempts, setCloudRejectedAttempts] = useState<RejectedAttemptRecord[]>([]);
   const [cloudError, setCloudError] = useState<string | null>(null);
 
-  // Portal routing (/report, /track, /admin + #/ hash support) & local preview admin session
+  // Portal routing (/report, /track, /admin + #/ hash support)
   const [routeState, setRouteState] = useState<{ route: AppPortalRoute; code: string }>(() =>
     parsePortalRoute()
   );
-  const [localAdminAuth, setLocalAdminAuth] = useState<boolean>(() => loadLocalAdminAuth());
 
   const [activeSection, setActiveSection] = useState<NavigationSection>('overview');
   const [presentationMode, setPresentationMode] = useState(false);
@@ -231,23 +226,7 @@ export default function App() {
     };
   }, []);
 
-  const handleLocalAdminLogin = () => {
-    try {
-      sessionStorage.setItem(LOCAL_ADMIN_AUTH_KEY, 'true');
-    } catch {
-      // ignore storage failure
-    }
-    setLocalAdminAuth(true);
-    setRouteState({ route: 'admin', code: '' });
-  };
-
   const handleAdminSignOut = async () => {
-    try {
-      sessionStorage.removeItem(LOCAL_ADMIN_AUTH_KEY);
-    } catch {
-      // ignore
-    }
-    setLocalAdminAuth(false);
     if (user) {
       await signOutUser();
     }
@@ -272,11 +251,15 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
 
   const [snapshotConnected, setSnapshotConnected] = useState(false);
-  const cloudReadActive = Boolean(cloudReachable || snapshotConnected);
-  const cloudMode = Boolean(authReady && user && isVerified && cloudReadActive);
-  const actorName = profile?.displayName || user?.displayName || 'مستخدم المنظومة';
+  const cloudReadActive = Boolean(supabaseConfigured && (cloudReachable || snapshotConnected));
+  const cloudMode = Boolean(authReady && user && isStaff && isVerified && supabaseConfigured);
+  const actorName =
+    profile?.displayName ||
+    (user?.user_metadata?.display_name as string | undefined) ||
+    user?.email ||
+    'مستخدم المنظومة';
 
-  // Persist local preview records & rejected attempts
+  // Persist local fallback records & rejected attempts
   useEffect(() => {
     saveRecords(localRecords);
   }, [localRecords]);
@@ -289,8 +272,9 @@ export default function App() {
     savePhotoOverrides(photoOverrides);
   }, [photoOverrides]);
 
-  // Always attach live Firestore subscription (SDK handles offline cache & reconnect automatically)
+  // Live Supabase Realtime subscription for field_records
   useEffect(() => {
+    if (!supabaseConfigured) return;
     setCloudError(null);
     const unsubRecords = subscribeFieldRecords(
       (items) => {
@@ -306,11 +290,11 @@ export default function App() {
     return () => {
       unsubRecords();
     };
-  }, []);
+  }, [supabaseConfigured, user?.id]);
 
-  // Audit logs & rejected attempts subscriptions strictly gated on verified staff/admin
+  // Audit logs & rejected attempts subscriptions gated strictly on authenticated admin
   useEffect(() => {
-    if (!cloudMode) {
+    if (!cloudMode || !isAdmin) {
       setCloudAuditLogs([]);
       setCloudRejectedAttempts([]);
       return;
@@ -323,14 +307,12 @@ export default function App() {
       }
     );
 
-    const unsubRejections = isAdmin
-      ? subscribeRejectedAttempts(
-          (items) => setCloudRejectedAttempts(items),
-          () => {
-            // Non-blocking rejection log warning
-          }
-        )
-      : () => {};
+    const unsubRejections = subscribeRejectedAttempts(
+      (items) => setCloudRejectedAttempts(items),
+      () => {
+        // Non-blocking rejection log warning
+      }
+    );
 
     return () => {
       unsubLogs();
@@ -427,7 +409,7 @@ export default function App() {
           (rec.beforeImage && rec.beforeImage.startsWith('data:') ? rec.beforeImage : undefined);
         try {
           if (cloudMode && user) {
-            await createFieldRecordInCloud(rec, user.uid, actorName, beforeDataUrl);
+            await createFieldRecordInCloud(rec, user.id, actorName, beforeDataUrl);
           } else {
             await createCitizenReportInCloud(rec, beforeDataUrl);
           }
@@ -584,7 +566,7 @@ export default function App() {
 
     if (cloudMode && user) {
       try {
-        await createFieldRecordInCloud(newRecord, user.uid, actorName, beforeDataUrl);
+        await createFieldRecordInCloud(newRecord, user.id, actorName, beforeDataUrl);
         if (
           filters.municipality !== 'الكل' &&
           filters.municipality !== newRecord.municipality
@@ -603,7 +585,7 @@ export default function App() {
       }
     }
 
-    // Citizen public submission directly to Firestore without Google Sign-In
+    // Citizen public submission directly to Supabase without Staff Sign-In
     if (cloudReadActive) {
       try {
         await createCitizenReportInCloud(newRecord, beforeDataUrl);
@@ -676,9 +658,9 @@ export default function App() {
   const isRecordInCloud = (id: string) =>
     Boolean(cloudRecords?.some((r) => r.id === id));
 
-  const requireGoogleSyncToast = () => {
+  const requireCloudSyncToast = () => {
     showToast(
-      'لحفظ التغييرات ومزامنتها مع المواطن في قاعدة البيانات، سجّل الدخول بحساب Google من الشريط العلوي.',
+      'لحفظ التغييرات ومزامنتها في قاعدة البيانات، سجّل الدخول بحساب المسؤول أو العون الميداني.',
       'err'
     );
   };
@@ -693,7 +675,7 @@ export default function App() {
         return;
       }
       try {
-        await updateFieldRecordStatusInCloud(target, newStatus, user.uid, actorName);
+        await updateFieldRecordStatusInCloud(target, newStatus, user.id, actorName);
         showToast(`تم تحديث حالة ${target.code} إلى "${STATUS_LABELS[newStatus]}" ومزامنتها للمواطن`);
       } catch {
         showToast('تعذر تحديث الحالة في قاعدة البيانات.', 'err');
@@ -702,7 +684,7 @@ export default function App() {
     }
 
     if (isRecordInCloud(id)) {
-      requireGoogleSyncToast();
+      requireCloudSyncToast();
       return;
     }
 
@@ -739,7 +721,7 @@ export default function App() {
           target,
           updates,
           isAdmin,
-          user.uid,
+          user.id,
           actorName
         );
         showToast(`تم حفظ التوجيهات وتحديث السجل ${target.code} ومزامنته للمواطن`);
@@ -750,7 +732,7 @@ export default function App() {
     }
 
     if (isRecordInCloud(id)) {
-      requireGoogleSyncToast();
+      requireCloudSyncToast();
       return;
     }
 
@@ -811,11 +793,11 @@ export default function App() {
         },
       }));
       try {
-        await saveFieldMediaInCloud(id, which, dataUrl);
+        await saveFieldMediaInCloud(id, which, dataUrl, user.id);
         showToast(
           which === 'after'
-            ? 'تم حفظ صورة ما بعد العملية في قاعدة البيانات — تظهر الآن للمواطن عند التتبع'
-            : 'تم حفظ صورة ما قبل التدخل في قاعدة البيانات السحابية'
+            ? 'تم حفظ صورة ما بعد العملية في مساحة التخزين الخاصة — تظهر الآن للمواطن عند التتبع'
+            : 'تم حفظ صورة ما قبل التدخل في مساحة التخزين الخاصة'
         );
         return true;
       } catch {
@@ -825,7 +807,7 @@ export default function App() {
     }
 
     if (isRecordInCloud(id)) {
-      requireGoogleSyncToast();
+      requireCloudSyncToast();
       return false;
     }
 
@@ -856,18 +838,22 @@ export default function App() {
     if (!target) return;
 
     if (cloudMode && user) {
+      if (!isAdmin) {
+        showToast('حذف البلاغات متاح للمسؤول العام (admin) فقط.', 'err');
+        return;
+      }
       try {
-        await deleteFieldRecordInCloud(target, user.uid, actorName);
+        await deleteFieldRecordInCloud(target, isAdmin, user.id, actorName);
         setSelectedRecordId(null);
         showToast(`تم حذف السجل ${target.code} وتوثيق العملية`);
       } catch {
-        showToast('تعذر حذف السجل. الحذف متاح للمشرف أو لمنشئ البلاغ قبل إغلاقه.', 'err');
+        showToast('تعذر حذف السجل. الحذف متاح للمسؤول العام (admin) فقط.', 'err');
       }
       return;
     }
 
     if (isRecordInCloud(id)) {
-      requireGoogleSyncToast();
+      requireCloudSyncToast();
       return;
     }
 
@@ -905,11 +891,11 @@ export default function App() {
   const handleClearAllData = async () => {
     if (cloudMode && user) {
       if (!isAdmin) {
-        showToast('تفريغ قاعدة البيانات السحابية متاح لمشرف الولاية فقط.', 'err');
+        showToast('تفريغ قاعدة البيانات السحابية متاح للمسؤول العام (admin) فقط.', 'err');
         return;
       }
       try {
-        const count = await clearAllFieldRecordsInCloud(cloudRecords || [], user.uid, actorName);
+        const count = await clearAllFieldRecordsInCloud(cloudRecords || [], isAdmin, user.id, actorName);
         setPhotoOverrides({});
         setSelectedRecordId(null);
         showToast(`تم تفريغ ${count} سجلاً من قاعدة البيانات السحابية`);
@@ -1099,9 +1085,9 @@ export default function App() {
           </div>
           <div className="text-[10px] text-slate-400 truncate">
             {cloudMode
-              ? `${actorName} · ${isAdmin ? 'مشرف الولاية' : 'عون ميداني'}`
+              ? `${actorName} · ${isAdmin ? 'المسؤول العام' : 'عون ميداني'}`
               : cloudReadActive
-                ? 'سجّل دخول Google لتفعيل الحفظ والتوثيق'
+                ? 'سجّل الدخول بحساب الإدارة لتفعيل التعديل والتوثيق'
                 : `نطاق المتابعة: ${filters.municipality === 'الكل' ? 'الولاية' : `بلدية ${filters.municipality}`}`}
           </div>
         </div>
@@ -1109,7 +1095,7 @@ export default function App() {
     </div>
   );
 
-  // Portal Routing Gate: Citizen Portal (#/report or #/track)
+  // Portal Routing Gate: Citizen Portal (/report or /track)
   if (routeState.route === 'report' || routeState.route === 'track') {
     return (
       <>
@@ -1146,17 +1132,33 @@ export default function App() {
     );
   }
 
-  // Admin Login Gate (#/admin when neither signed in via Firebase nor local preview admin)
-  if (!cloudMode && !localAdminAuth) {
+  // Strictly protect /admin behind authenticated Supabase Staff session (admin or field_officer)
+  if (!authReady) {
+    return (
+      <div
+        dir="rtl"
+        className="eloued-login-bg min-h-screen flex flex-col items-center justify-center p-4 text-[#004B27]"
+      >
+        <div className="bg-white/95 border border-[#D7E2DC] rounded-2xl px-8 py-6 shadow-xl flex items-center gap-3 text-sm font-bold">
+          <Loader2 className="w-5 h-5 animate-spin text-[#006233]" />
+          <span>جاري التحقق من جلسة المصادقة والصلاحيات...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!cloudMode || isPasswordRecovery) {
     return (
       <AdminLoginView
-        onLocalLogin={handleLocalAdminLogin}
-        onGoogleLogin={async () => {
-          await signInWithGoogle();
-        }}
+        onEmailLogin={signInWithEmail}
+        onRequestPasswordReset={requestPasswordReset}
+        onCompletePasswordReset={completePasswordReset}
         onBackToPortal={() => navigatePortal('report')}
         authBusy={authBusy}
         authError={authError}
+        authNotice={authNotice}
+        isPasswordRecovery={isPasswordRecovery}
+        supabaseConfigured={supabaseConfigured}
         isDark={isDark}
         onToggleTheme={toggleTheme}
       />
@@ -1244,38 +1246,18 @@ export default function App() {
               )}
 
               {/* Auth Control */}
-              {!presentationMode && authReady && (
-                user || localAdminAuth ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleAdminSignOut()}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
-                    title={
-                      user
-                        ? `مسجل الدخول: ${user.email || actorName} — خروج`
-                        : 'تسجيل الخروج من وضع الإدارة المحلي'
-                    }
-                  >
-                    <LogOut className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
-                    <span className="hidden md:inline max-w-[110px] truncate">
-                      {user ? actorName : 'خروج'}
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={authBusy}
-                    onClick={() => void signInWithGoogle()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/30 bg-white/15 hover:bg-white/25 text-white text-xs font-bold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60"
-                  >
-                    {authBusy ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    ) : (
-                      <LogIn className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
-                    )}
-                    <span className="hidden sm:inline">دخول سحابي</span>
-                  </button>
-                )
+              {!presentationMode && authReady && user && (
+                <button
+                  type="button"
+                  onClick={() => void handleAdminSignOut()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                  title={`مسجل الدخول: ${user.email || actorName} — خروج`}
+                >
+                  <LogOut className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
+                  <span className="hidden md:inline max-w-[130px] truncate">
+                    {actorName}
+                  </span>
+                </button>
               )}
 
               {/* Theme Switcher (Light / Dark) */}
@@ -1368,29 +1350,6 @@ export default function App() {
             <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 text-xs text-amber-900 flex items-center gap-2 font-semibold">
               <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0" />
               <span>{cloudError}</span>
-            </div>
-          )}
-
-          {/* Local Preview Admin Banner when viewing live Firestore records */}
-          {!cloudMode && localAdminAuth && cloudReadActive && !presentationMode && (
-            <div className="bg-[#EDF2EF] border-b-2 border-[#006233] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#004B27]">
-              <span className="font-semibold">
-                <strong className="text-[#006233]">وضع قراءة فقط:</strong>{' '}
-                تظهر البلاغات الواردة من المواطنين مباشرة، لكن لتعديل الحالة وإضافة التوجيهات أو صور ما بعد العملية ومزامنتها للمواطن، سجّل الدخول بحساب Google.
-              </span>
-              <button
-                type="button"
-                disabled={authBusy}
-                onClick={() => void signInWithGoogle()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#004B27] hover:bg-[#00391D] text-[#FFFFFF] text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
-              >
-                {authBusy ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-200" />
-                ) : (
-                  <LogIn className="w-3.5 h-3.5 text-emerald-200" />
-                )}
-                دخول سحابي (Google) لتفعيل المزامنة
-              </button>
             </div>
           )}
 
@@ -1598,7 +1557,7 @@ export default function App() {
                 cloudMode={cloudMode}
                 cloudReadActive={cloudReadActive}
                 isAdmin={isAdmin}
-                currentUserId={user?.uid || null}
+                currentUserId={user?.id || null}
               />
             )}
 
@@ -1625,7 +1584,7 @@ export default function App() {
         cloudMode={cloudMode}
         cloudReadActive={cloudReadActive}
         isAdmin={isAdmin}
-        currentUserId={user?.uid || null}
+        currentUserId={user?.id || null}
       />
 
       {/* Add New Field Record Modal */}

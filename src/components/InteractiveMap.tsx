@@ -31,6 +31,7 @@ import {
   getStatusHexColor,
   sanitizeDisplayUrl,
 } from '../utils/formatters';
+import { getSignedAttachmentUrl, isStorageObjectPath } from '../services/supabaseService';
 
 type FreeBaseLayerId = 'osm' | 'satellite';
 
@@ -567,6 +568,8 @@ export function InteractiveMap({
       const statusHex = getStatusHexColor(rec.status);
       const catHex = getCategoryColor(rec.category);
       const safeImg = sanitizeDisplayUrl(rec.beforeImage);
+      const hasPrivateStorageImg = !safeImg && isStorageObjectPath(rec.beforeImage);
+      const imgSlotId = `rasd-popup-img-${escapeHtml(rec.id)}`;
       const btnId = `rasd-popup-btn-${escapeHtml(rec.id)}`;
 
       if (enablePopupDetails && !pickerMode) {
@@ -577,7 +580,9 @@ export function InteractiveMap({
                 ? `<div style="margin:-4px -4px 8px -4px;border-radius:8px;overflow:hidden;height:104px;background:#D7E2DC;">
                     <img src="${escapeHtml(safeImg)}" alt="${safeTitle}" style="width:100%;height:100%;object-fit:cover;display:block;" />
                   </div>`
-                : ''
+                : hasPrivateStorageImg
+                  ? `<div id="${imgSlotId}" style="margin:-4px -4px 8px -4px;border-radius:8px;overflow:hidden;height:104px;background:#D7E2DC;display:flex;align-items:center;justify-content:center;font-size:11px;color:#004B27;">جاري تحميل الصورة...</div>`
+                  : ''
             }
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
               <span style="font-family:monospace;font-size:11px;font-weight:800;color:#006233;background:#004B27;padding:1px 6px;border-radius:4px;">${safeCode}</span>
@@ -602,14 +607,35 @@ export function InteractiveMap({
         `;
 
         marker.bindPopup(popupHtml, { maxWidth: 260, closeButton: true });
-        if (onSelectRecord) {
+        if (onSelectRecord || hasPrivateStorageImg) {
           marker.on('popupopen', () => {
-            const btn = document.getElementById(btnId);
-            if (btn) {
-              btn.onclick = () => {
-                marker.closePopup();
-                onSelectRecord(rec);
-              };
+            if (onSelectRecord) {
+              const btn = document.getElementById(btnId);
+              if (btn) {
+                btn.onclick = () => {
+                  marker.closePopup();
+                  onSelectRecord(rec);
+                };
+              }
+            }
+            if (hasPrivateStorageImg && rec.beforeImage) {
+              void getSignedAttachmentUrl(rec.beforeImage, { recordCode: rec.code }).then((signed) => {
+                const slotEl = document.getElementById(imgSlotId);
+                if (!slotEl) return;
+                if (!signed) {
+                  slotEl.style.display = 'none';
+                  return;
+                }
+                const imgEl = document.createElement('img');
+                imgEl.src = signed;
+                imgEl.alt = rec.title;
+                imgEl.style.width = '100%';
+                imgEl.style.height = '100%';
+                imgEl.style.objectFit = 'cover';
+                imgEl.style.display = 'block';
+                slotEl.textContent = '';
+                slotEl.appendChild(imgEl);
+              });
             }
           });
         }

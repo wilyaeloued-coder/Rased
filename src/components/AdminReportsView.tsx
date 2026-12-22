@@ -41,7 +41,7 @@ import {
 } from '../utils/storage';
 import { formatArabicDate, formatArabicDateTime, getElapsedHours } from '../utils/formatters';
 import { compressImageForCloud } from '../utils/image';
-import { getFieldMediaFromCloud } from '../services/firestoreService';
+import { getFieldMediaFromCloud } from '../services/supabaseService';
 import { CategoryIconLabel, PriorityText, ResilientImage, SlaText, StatusText } from './StatusIndicator';
 
 function PendingReportThumb({
@@ -56,9 +56,9 @@ function PendingReportThumb({
 
   useEffect(() => {
     let cancelled = false;
-    if (!record.beforeImage && record.hasBeforeImage && cloudReadActive) {
+    if ((record.beforeImage || record.hasBeforeImage) && cloudReadActive) {
       setLoading(true);
-      void getFieldMediaFromCloud(record.id, 'before')
+      void getFieldMediaFromCloud(record, 'before')
         .then((url) => {
           if (!cancelled && url) setCloudUrl(url);
         })
@@ -73,7 +73,7 @@ function PendingReportThumb({
     };
   }, [record.id, record.beforeImage, record.hasBeforeImage, cloudReadActive]);
 
-  const src = record.beforeImage || cloudUrl || undefined;
+  const src = cloudUrl || record.beforeImage || undefined;
   if (loading) {
     return (
       <div className="w-24 h-20 rounded-xl border border-slate-200 bg-[#EDF2EF] flex items-center justify-center shrink-0">
@@ -890,7 +890,8 @@ export function AdminReportsView({
             ) : (
               <div className="divide-y divide-slate-100">
                 {pendingReviewRecords.map((rec) => {
-                  const canDelete = !cloudMode || isAdmin || rec.ownerId === currentUserId;
+                  const canDelete = !cloudMode || isAdmin;
+                  void currentUserId;
                   return (
                     <div
                       key={rec.id}

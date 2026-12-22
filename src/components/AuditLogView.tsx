@@ -88,7 +88,17 @@ export function AuditLogView({ logs, cloudMode, isAdmin }: AuditLogViewProps) {
           </span>
         </div>
 
-        {logs.length === 0 ? (
+        {!isAdmin && cloudMode ? (
+          <div className="py-16 px-6 text-center space-y-2">
+            <ShieldCheck className="w-10 h-10 text-[#006233] mx-auto" />
+            <div className="text-sm font-bold text-[#004B27]">
+              سجل التدقيق متاح للمسؤول العام (admin) فقط
+            </div>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              وفق سياسة الحماية، يقتصر الاطلاع على سجل العمليات الكامل على حساب المسؤول العام دون إمكانية التعديل أو الحذف.
+            </p>
+          </div>
+        ) : logs.length === 0 ? (
           <div className="py-16 px-6 text-center space-y-2">
             <ClipboardList className="w-10 h-10 text-[#B8CCC0] mx-auto" />
             <div className="text-sm font-bold text-slate-700">لا توجد عمليات مسجلة بعد</div>

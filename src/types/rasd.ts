@@ -128,7 +128,7 @@ export interface FieldRecord {
   hasBeforeImage?: boolean;
   hasAfterImage?: boolean;
 
-  // Cloud metadata (populated when synced with Firestore)
+  // Cloud metadata (populated when synced with Supabase)
   visibility?: 'wilaya';
   ownerId?: string;
 

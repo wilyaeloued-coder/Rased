@@ -16,9 +16,13 @@ import {
   AlertTriangle,
   ArrowUpLeft,
   Maximize2,
+  Building2,
+  Clock,
+  Users,
+  CheckCircle2,
 } from 'lucide-react';
 import type { FieldRecord, MapColorMode, MunicipalityName, PillarCategory } from '../types/rasd';
-import { getElapsedHours, getSurvivalRate } from '../utils/formatters';
+import { formatArabicDateTime, getElapsedHours, getSurvivalRate } from '../utils/formatters';
 import { InteractiveMap } from './InteractiveMap';
 import { CategoryIconLabel, SlaText, StatusProgressSteps, StatusText } from './StatusIndicator';
 
@@ -81,6 +85,7 @@ export function OverviewView({
     };
 
     const byStatus = {
+      pending_review: records.filter((r) => r.status === 'pending_review').length,
       new: records.filter((r) => r.status === 'new').length,
       in_progress: records.filter((r) => r.status === 'in_progress').length,
       completed: records.filter((r) => r.status === 'completed').length,
@@ -152,10 +157,10 @@ export function OverviewView({
 
   // Chart 2: Weekly completion progress per pillar
   const weeklyProgressData = useMemo(() => {
-    const pillars: Array<{ key: PillarCategory; label: string; color: string; baseWeekBoost: number }> = [
-      { key: 'cleanliness', label: 'النظافة ورفع النفايات', color: '#DC2626', baseWeekBoost: 45 },
-      { key: 'lighting', label: 'الإنارة العمومية', color: '#D97706', baseWeekBoost: 48 },
-      { key: 'afforestation', label: 'التشجير والمساحات', color: '#16A34A', baseWeekBoost: 36 },
+    const pillars: Array<{ key: PillarCategory; label: string; color: string }> = [
+      { key: 'cleanliness', label: 'النظافة ورفع النفايات', color: '#DC2626' },
+      { key: 'lighting', label: 'الإنارة العمومية', color: '#D97706' },
+      { key: 'afforestation', label: 'التشجير والمساحات', color: '#16A34A' },
     ];
     return pillars.map((p) => {
       const subset = records.filter((r) => r.category === p.key);
@@ -176,6 +181,101 @@ export function OverviewView({
         total: subset.length,
       };
     });
+  }, [records]);
+
+  // Distribution by municipality (100% derived from live DB records)
+  const municipalityDistribution = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        municipality: string;
+        total: number;
+        completed: number;
+        open: number;
+        cleanliness: number;
+        lighting: number;
+        afforestation: number;
+      }
+    >();
+
+    records.forEach((r) => {
+      const entry = map.get(r.municipality) || {
+        municipality: r.municipality,
+        total: 0,
+        completed: 0,
+        open: 0,
+        cleanliness: 0,
+        lighting: 0,
+        afforestation: 0,
+      };
+      entry.total += 1;
+      if (r.status === 'completed') entry.completed += 1;
+      else entry.open += 1;
+      entry[r.category] += 1;
+      map.set(r.municipality, entry);
+    });
+
+    return Array.from(map.values())
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 8);
+  }, [records]);
+
+  // Latest reports feed (sorted newest first)
+  const latestRecords = useMemo(() => {
+    return [...records]
+      .sort(
+        (a, b) =>
+          new Date(b.reportedAt).getTime() - new Date(a.reportedAt).getTime()
+      )
+      .slice(0, 6);
+  }, [records]);
+
+  // Intervention team performance derived directly from live records
+  const teamPerformance = useMemo(() => {
+    const teams = new Map<
+      string,
+      {
+        team: string;
+        total: number;
+        completed: number;
+        inProgress: number;
+        newCount: number;
+        delayed: number;
+      }
+    >();
+
+    records.forEach((r) => {
+      const teamName = (r.assignedTeam || 'غير معين').trim() || 'غير معين';
+      const entry = teams.get(teamName) || {
+        team: teamName,
+        total: 0,
+        completed: 0,
+        inProgress: 0,
+        newCount: 0,
+        delayed: 0,
+      };
+      entry.total += 1;
+      if (r.status === 'completed') {
+        entry.completed += 1;
+      } else if (r.status === 'in_progress') {
+        entry.inProgress += 1;
+      } else {
+        entry.newCount += 1;
+      }
+      if (r.status !== 'completed' && getElapsedHours(r.reportedAt) >= 48) {
+        entry.delayed += 1;
+      }
+      teams.set(teamName, entry);
+    });
+
+    return Array.from(teams.values())
+      .map((item) => ({
+        ...item,
+        completionRate:
+          item.total > 0 ? Math.round((item.completed / item.total) * 100) : 0,
+      }))
+      .sort((a, b) => b.total - a.total || b.completionRate - a.completionRate)
+      .slice(0, 8);
   }, [records]);
 
   const kpiCards = [
@@ -583,6 +683,174 @@ export function OverviewView({
             <span>الهدف الأسبوعي المعتمد للبلدية</span>
             <span className="font-bold text-[#006233] tabular-nums">80% فأكثر</span>
           </div>
+        </div>
+      </section>
+
+      {/* Municipality Distribution + Intervention Team Performance + Latest Reports (Live DB) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Distribution by Municipality */}
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
+          <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#006233]">
+                توزيع البلاغات حسب البلدية
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                أكثر البلديات تسجيلاً ضمن البيانات الفعلية
+              </p>
+            </div>
+            <Building2 className="w-5 h-5 text-[#006233] shrink-0" />
+          </div>
+
+          {municipalityDistribution.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center text-xs text-slate-400 py-8">
+              لا توجد بلاغات مسجلة لعرض توزيع البلديات.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {municipalityDistribution.map((mun) => {
+                const maxTotal = municipalityDistribution[0]?.total || 1;
+                const widthPct = Math.max(8, Math.round((mun.total / maxTotal) * 100));
+                const completionPct =
+                  mun.total > 0 ? Math.round((mun.completed / mun.total) * 100) : 0;
+                return (
+                  <div key={mun.municipality} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-slate-800 truncate">
+                        بلدية {mun.municipality}
+                      </span>
+                      <span className="tabular-nums text-[11px] text-slate-500 shrink-0">
+                        <strong className="text-[#006233] font-display text-xs">
+                          {mun.total}
+                        </strong>{' '}
+                        بلاغ · {completionPct}% إنجاز
+                      </span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-[#006233] rounded-full transition-all duration-500"
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center gap-3 text-[10px] text-slate-500 tabular-nums">
+                      <span>نظافة: {mun.cleanliness}</span>
+                      <span>إنارة: {mun.lighting}</span>
+                      <span>تشجير: {mun.afforestation}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Intervention Teams Performance */}
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
+          <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#006233]">
+                أداء فرق التدخل
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                معدل الإنجاز وتوزيع المهام الميدانية للفرق
+              </p>
+            </div>
+            <Users className="w-5 h-5 text-[#006233] shrink-0" />
+          </div>
+
+          {teamPerformance.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center text-xs text-slate-400 py-8">
+              لا توجد فرق تدخل مرتبطة بسجلات حالية.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {teamPerformance.map((team) => (
+                <div
+                  key={team.team}
+                  className="p-2.5 rounded-lg border border-slate-100 bg-[#F4F7F5]/60 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900 truncate">
+                      {team.team}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#16A34A] tabular-nums shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {team.completionRate}%
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#16A34A] rounded-full transition-all duration-500"
+                      style={{ width: `${team.completionRate}%` }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-600 tabular-nums">
+                    <span>
+                      الإجمالي: <strong>{team.total}</strong> · مكتمل:{' '}
+                      <strong className="text-[#16A34A]">{team.completed}</strong> · جاري:{' '}
+                      <strong className="text-[#D97706]">{team.inProgress}</strong>
+                    </span>
+                    {team.delayed > 0 && (
+                      <span className="text-[#DC2626] font-bold">
+                        متأخر: {team.delayed}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Latest Reports */}
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
+          <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#006233]">
+                أحدث البلاغات الواردة
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                آخر البلاغات المسجلة في قاعدة البيانات
+              </p>
+            </div>
+            <Clock className="w-5 h-5 text-[#006233] shrink-0" />
+          </div>
+
+          {latestRecords.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center text-xs text-slate-400 py-8">
+              لم يتم تسجيل أي بلاغات حتى الآن.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {latestRecords.map((rec) => (
+                <button
+                  key={rec.id}
+                  type="button"
+                  onClick={() => onSelectRecord(rec)}
+                  className="w-full text-right py-2.5 first:pt-0.5 last:pb-0.5 hover:bg-slate-50/80 -mx-2 px-2 rounded-lg transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] font-bold text-[#006233] bg-[#EDF2EF] px-1.5 py-0.5 rounded">
+                        {rec.code}
+                      </span>
+                      <CategoryIconLabel category={rec.category} />
+                    </div>
+                    <StatusText status={rec.status} />
+                  </div>
+                  <div className="text-xs font-bold text-slate-900 truncate mb-0.5">
+                    {rec.title}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 tabular-nums">
+                    <span className="truncate">
+                      بلدية {rec.municipality} · {rec.neighborhood}
+                    </span>
+                    <span className="shrink-0">{formatArabicDateTime(rec.reportedAt)}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </div>

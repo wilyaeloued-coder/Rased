@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabase';
 import type {
   MunicipalityName,
   PillarCategory,
@@ -32,9 +33,9 @@ export interface FullSubmissionModerationResult {
 }
 
 /**
- * Calls server-side Gemini Vision moderation (/api/moderate-image) when available.
- * If server vision endpoint or GEMINI_API_KEY is unavailable (e.g., static GitHub Pages),
- * returns `fallback_manual_review` so the report enters as `pending_review` ("بانتظار المراجعة الأولية").
+ * Calls server-side Gemini Vision moderation (/api/moderate-image) when available,
+ * and falls back to the Supabase `moderate-image` Edge Function (e.g. on static GitHub Pages).
+ * If neither is available, returns `fallback_manual_review` so the report enters as `pending_review`.
  */
 export async function verifyFieldImageWithVision(
   imageDataUrl: string,
@@ -44,38 +45,13 @@ export async function verifyFieldImageWithVision(
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 9000);
 
-  try {
-    const res = await fetch('/api/moderate-image', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageDataUrl, category, title }),
-      signal: controller.signal,
-    });
-
-    const contentType = res.headers.get('content-type') || '';
-    if (!res.ok || !contentType.includes('application/json')) {
-      return {
-        decision: 'fallback_manual_review',
-        aiVerified: false,
-        message: 'خدمة الفحص الآلي للصور غير متاحة حالياً؛ سيُحال البلاغ للمراجعة الأولية من المشرف.',
-      };
-    }
-
-    const data = (await res.json()) as {
-      aiAvailable?: boolean;
-      decision?: 'approved' | 'rejected';
-      reasonCode?: RejectionReasonCode;
-      reasonAr?: string;
-    };
-
-    if (!data.aiAvailable) {
-      return {
-        decision: 'fallback_manual_review',
-        aiVerified: false,
-        message: 'الفحص الآلي للصور غير مفعّل حالياً؛ سيُحال البلاغ للمراجعة الأولية من المشرف.',
-      };
-    }
-
+  const interpretVisionPayload = (data: {
+    aiAvailable?: boolean;
+    decision?: 'approved' | 'rejected';
+    reasonCode?: RejectionReasonCode;
+    reasonAr?: string;
+  }): ImageVisionOutcome | null => {
+    if (!data.aiAvailable) return null;
     if (data.decision === 'rejected') {
       return {
         decision: 'rejected',
@@ -86,20 +62,63 @@ export async function verifyFieldImageWithVision(
           'يُقبل فقط البلاغ الرسمي الخاص بالنفايات أو الإنارة أو التشجير مع صورة مطابقة للموقع.',
       };
     }
-
     return {
       decision: 'approved',
       aiVerified: true,
     };
+  };
+
+  try {
+    const res = await fetch('/api/moderate-image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageDataUrl, category, title }),
+      signal: controller.signal,
+    });
+
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const data = (await res.json()) as {
+        aiAvailable?: boolean;
+        decision?: 'approved' | 'rejected';
+        reasonCode?: RejectionReasonCode;
+        reasonAr?: string;
+      };
+      const outcome = interpretVisionPayload(data);
+      if (outcome) return outcome;
+    }
   } catch {
-    return {
-      decision: 'fallback_manual_review',
-      aiVerified: false,
-      message: 'تعذر الوصول إلى خدمة الفحص الآلي للصور؛ سيُحال البلاغ للمراجعة الأولية من المشرف.',
-    };
+    // Try Supabase Edge Function below
   } finally {
     window.clearTimeout(timer);
   }
+
+  if (supabase) {
+    try {
+      const { data: fnData, error: fnErr } = await supabase.functions.invoke('moderate-image', {
+        body: { imageDataUrl, category, title },
+      });
+      if (!fnErr && fnData && typeof fnData === 'object') {
+        const outcome = interpretVisionPayload(
+          fnData as {
+            aiAvailable?: boolean;
+            decision?: 'approved' | 'rejected';
+            reasonCode?: RejectionReasonCode;
+            reasonAr?: string;
+          }
+        );
+        if (outcome) return outcome;
+      }
+    } catch {
+      // Edge Function unavailable -> manual review fallback
+    }
+  }
+
+  return {
+    decision: 'fallback_manual_review',
+    aiVerified: false,
+    message: 'خدمة الفحص الآلي للصور غير مفعّلة حالياً؛ سيُحال البلاغ للمراجعة الأولية من المشرف.',
+  };
 }
 
 /**

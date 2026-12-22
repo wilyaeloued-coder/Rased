@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { GoogleGenAI } from '@google/genai';
 
@@ -28,9 +29,62 @@ function getGeminiClient(): GoogleGenAI | null {
   return geminiClient;
 }
 
+// In-memory per-IP sliding-window rate limiter for API routes
+const rateLimitBuckets = new Map<string, number[]>();
+const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+setInterval(() => {
+  const cutoff = Date.now() - 60_000;
+  for (const [key, timestamps] of rateLimitBuckets.entries()) {
+    const kept = timestamps.filter((t) => t > cutoff);
+    if (kept.length === 0) rateLimitBuckets.delete(key);
+    else rateLimitBuckets.set(key, kept);
+  }
+}, CLEANUP_INTERVAL_MS).unref();
+
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const forwarded = req.headers['x-forwarded-for'];
+    const clientIp =
+      (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(',')[0])?.trim() ||
+      req.ip ||
+      'unknown';
+    const key = `${req.path}:${clientIp}`;
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const recent = (rateLimitBuckets.get(key) || []).filter((ts) => ts > cutoff);
+
+    if (recent.length >= maxRequests) {
+      res.status(429).json({
+        aiAvailable: false,
+        decision: 'rejected',
+        reasonCode: 'rate_limited',
+        reasonAr: 'تم تجاوز الحد المسموح من الطلبات مؤقتاً. يرجى الانتظار دقيقة ثم المحاولة.',
+      });
+      return;
+    }
+
+    recent.push(now);
+    rateLimitBuckets.set(key, recent);
+    next();
+  };
+}
+
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  // Security headers (iframe-compatible for AI Studio preview & embedded portals)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+    next();
+  });
+
   app.use(express.json({ limit: '2mb' }));
+  app.use('/api', createRateLimiter(60, 60_000));
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -39,7 +93,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/moderate-image', async (req, res) => {
+  app.post('/api/moderate-image', createRateLimiter(20, 60_000), async (req, res) => {
     try {
       const body = req.body as {
         imageDataUrl?: unknown;
@@ -194,7 +248,10 @@ async function startServer() {
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'custom',
     });
     app.use(vite.middlewares);
@@ -216,7 +273,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Rasd El Oued server listening on http://0.0.0.0:${PORT}`);
   });
 }

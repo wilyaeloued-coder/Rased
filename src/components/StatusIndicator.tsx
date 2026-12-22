@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { PillarCategory, PriorityLevel, RecordStatus } from '../types/rasd';
 import { CATEGORY_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../types/rasd';
+import { getSignedAttachmentUrl, isStorageObjectPath } from '../services/supabaseService';
 
 /**
  * Refined status badge with custom icon container, soft semantic surface,
@@ -281,8 +282,33 @@ export function ResilientImage({
   fallbackTitle?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [resolvedSrc, setResolvedSrc] = useState<string | undefined>(() =>
+    src && !isStorageObjectPath(src) ? src : undefined
+  );
 
-  if (!src || failed) {
+  useEffect(() => {
+    setFailed(false);
+    if (!src) {
+      setResolvedSrc(undefined);
+      return;
+    }
+    if (!isStorageObjectPath(src)) {
+      setResolvedSrc(src);
+      return;
+    }
+    let cancelled = false;
+    void getSignedAttachmentUrl(src).then((signed) => {
+      if (!cancelled) {
+        if (signed) setResolvedSrc(signed);
+        else setFailed(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
+  if (!resolvedSrc || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-slate-100 text-slate-400 border border-slate-200 ${className}`}
@@ -297,7 +323,7 @@ export function ResilientImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
