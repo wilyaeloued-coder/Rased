@@ -74,7 +74,6 @@ import { AfforestationView } from './components/AfforestationView';
 import { FullMapView } from './components/FullMapView';
 import { AuditLogView } from './components/AuditLogView';
 import { AdminReportsView } from './components/AdminReportsView';
-import { AdminLoginView } from './components/AdminLoginView';
 import { CitizenPortal } from './components/CitizenPortal';
 import { RecordDetailDrawer } from './components/RecordDetailDrawer';
 import { AddRecordModal } from './components/AddRecordModal';
@@ -90,26 +89,22 @@ const LOCAL_PHOTO_OVERRIDES_KEY = 'rasd_eloued_local_photos_v2';
 function parsePortalRoute(): { route: AppPortalRoute; code: string } {
   if (typeof window === 'undefined') return { route: 'report', code: '' };
 
-  // Check hash first (#/admin, #/track?code=...) for backwards compatibility
+  // Check hash first (#/track?code=...) for backwards compatibility
   const rawHash = window.location.hash.replace(/^#/, '');
   if (rawHash) {
     const [hashPath, hashQuery = ''] = rawHash.split('?');
     const normHash = hashPath.replace(/^\/+|\/+$/g, '').toLowerCase();
     const hashParams = new URLSearchParams(hashQuery);
     const hashCode = hashParams.get('code')?.trim().toUpperCase() || '';
-    if (normHash === 'admin') return { route: 'admin', code: '' };
     if (normHash === 'track') return { route: 'track', code: hashCode };
     if (normHash === 'report') return { route: 'report', code: '' };
   }
 
-  // Direct pathname routing (/admin, /track, /report)
+  // Direct pathname routing (/track, /report)
   const normPath = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
   const searchParams = new URLSearchParams(window.location.search);
   const pathCode = searchParams.get('code')?.trim().toUpperCase() || '';
 
-  if (normPath === 'admin' || normPath.startsWith('admin/')) {
-    return { route: 'admin', code: '' };
-  }
   if (normPath === 'track' || normPath.startsWith('track/')) {
     return { route: 'track', code: pathCode };
   }
@@ -198,13 +193,11 @@ export default function App() {
   const navigatePortal = (nextRoute: AppPortalRoute, code?: string) => {
     const cleanCode = code?.trim().toUpperCase() || '';
     const targetUrl =
-      nextRoute === 'admin'
-        ? '/admin'
-        : nextRoute === 'track'
-          ? cleanCode
-            ? `/track?code=${encodeURIComponent(cleanCode)}`
-            : '/track'
-          : '/';
+      nextRoute === 'track'
+        ? cleanCode
+          ? `/track?code=${encodeURIComponent(cleanCode)}`
+          : '/track'
+        : '/';
     if (
       window.location.pathname + window.location.search !== targetUrl ||
       window.location.hash
@@ -1132,38 +1125,7 @@ export default function App() {
     );
   }
 
-  // Strictly protect /admin behind authenticated Supabase Staff session (admin or field_officer)
-  if (!authReady) {
-    return (
-      <div
-        dir="rtl"
-        className="eloued-login-bg min-h-screen flex flex-col items-center justify-center p-4 text-[#004B27]"
-      >
-        <div className="bg-white/95 border border-[#D7E2DC] rounded-2xl px-8 py-6 shadow-xl flex items-center gap-3 text-sm font-bold">
-          <Loader2 className="w-5 h-5 animate-spin text-[#006233]" />
-          <span>جاري التحقق من جلسة المصادقة والصلاحيات...</span>
-        </div>
-      </div>
-    );
-  }
 
-  if (!cloudMode || isPasswordRecovery) {
-    return (
-      <AdminLoginView
-        onEmailLogin={signInWithEmail}
-        onRequestPasswordReset={requestPasswordReset}
-        onCompletePasswordReset={completePasswordReset}
-        onBackToPortal={() => navigatePortal('report')}
-        authBusy={authBusy}
-        authError={authError}
-        authNotice={authNotice}
-        isPasswordRecovery={isPasswordRecovery}
-        supabaseConfigured={supabaseConfigured}
-        isDark={isDark}
-        onToggleTheme={toggleTheme}
-      />
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#F4F7F5] text-[#004B27]">

@@ -79,7 +79,7 @@ export type NavigationSection =
   | 'reports'
   | 'audit';
 
-export type AppPortalRoute = 'report' | 'track' | 'admin';
+export type AppPortalRoute = 'report' | 'track';
 
 export type MapColorMode = 'category' | 'status';
 
