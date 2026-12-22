@@ -1,28 +1,108 @@
-// Supabase Edge Function: citizen-portal
-// Fallback server-side endpoint for citizen report submissions and sanitized rejection logs
-// when Supabase Anonymous Sign-Ins are disabled on the project.
+// Supabase Edge Function: citizen-portal (Hardened)
 // Deploy with: supabase functions deploy citizen-portal
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+const ALLOWED_ORIGINS = new Set([
+  'https://rased.myeloued.com',
+  'https://admin-rased.myeloued.com',
+]);
+
+function buildCorsHeaders(req: Request): HeadersInit {
+  const origin = req.headers.get('origin') ?? '';
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://rased.myeloued.com';
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Vary': 'Origin',
+  };
+}
 
 const VALID_DATA_URL_RE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PUBLIC_CITIZEN_FOLDER = '00000000-0000-4000-8000-000000000000';
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_BASE64_CHARS = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 1024;
+
+function decodeBase64Image(base64: string, mime: string): Uint8Array | null {
+  if (base64.length === 0 || base64.length > MAX_BASE64_CHARS) return null;
+  const binary = atob(base64);
+  if (binary.length > MAX_IMAGE_BYTES) return null;
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+
+  // تحقق سريع من التوقيع الثنائي (Magic bytes) للصورة
+  const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isPng =
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47;
+  const isWebp =
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50;
+
+  if (mime === 'image/jpeg' && !isJpeg) return null;
+  if (mime === 'image/png' && !isPng) return null;
+  if (mime === 'image/webp' && !isWebp) return null;
+  return bytes;
+}
 
 serve(async (req) => {
+  const corsHeaders = buildCorsHeaders(req);
+
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
+    // التحقق إن كان الطلب يحمل مستخدماً فعلياً (لتحديد مصدر الرفض بأمان)
+    const authHeader = req.headers.get('authorization') ?? '';
+    let callerRole = 'citizen';
+    if (authHeader.toLowerCase().startsWith('bearer ')) {
+      const userClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authHeader } },
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const { data: userData } = await userClient.auth.getUser();
+      if (userData.user?.id) {
+        const adminCheck = createClient(supabaseUrl, serviceRoleKey, {
+          auth: { autoRefreshToken: false, persistSession: false },
+        });
+        const { data: prof } = await adminCheck
+          .from('profiles')
+          .select('role')
+          .eq('id', userData.user.id)
+          .maybeSingle();
+        const role = (prof?.role ?? '').toLowerCase();
+        if (role === 'admin' || role === 'super_admin' || role === 'moderator') {
+          callerRole = 'admin';
+        }
+      }
+    }
+
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
@@ -33,7 +113,7 @@ serve(async (req) => {
       rejectionAttempt?: Record<string, unknown>;
     };
 
-    // 1. Handle sanitized moderation rejection logging
+    // 1. تسجيل محاولات الرفض بعد تعقيم المصدر
     if (body.rejectionAttempt && typeof body.rejectionAttempt === 'object') {
       const r = body.rejectionAttempt;
       const category =
@@ -44,19 +124,19 @@ serve(async (req) => {
           : 'cleanliness';
 
       const { error } = await admin.from('moderation_rejections').insert({
-        id: UUID_RE.test(String(r.id || '')) ? String(r.id) : crypto.randomUUID(),
+        id: crypto.randomUUID(),
         reason_code: String(r.reasonCode || 'off_topic_content').slice(0, 80),
         reason_label: String(r.reasonLabel || 'محاولة مرفوضة').slice(0, 180),
         category,
         municipality: String(r.municipality || 'الوادي').slice(0, 60),
         neighborhood: String(r.neighborhood || 'وسط المدينة').slice(0, 80),
-        source: r.source === 'admin' ? 'admin' : 'citizen',
+        source: callerRole === 'admin' && r.source === 'admin' ? 'admin' : 'citizen',
         had_image: Boolean(r.hadImage),
         visibility: 'wilaya',
       });
 
       if (error) {
-        return new Response(JSON.stringify({ error: error.message }), {
+        return new Response(JSON.stringify({ error: 'Failed to log rejection' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -66,7 +146,7 @@ serve(async (req) => {
       });
     }
 
-    // 2. Handle validated citizen report creation + private storage upload
+    // 2. إنشاء بلاغ مواطن مع تحقق صارم ورفع آمن للمرفق
     const rec = body.record;
     if (!rec || typeof rec !== 'object') {
       return new Response(JSON.stringify({ error: 'Invalid payload' }), {
@@ -90,7 +170,14 @@ serve(async (req) => {
 
     const lat = Number(rec.lat);
     const lng = Number(rec.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 31.5 || lat > 35.0 || lng < 4.5 || lng > 9.5) {
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < 31.5 ||
+      lat > 35.0 ||
+      lng < 4.5 ||
+      lng > 9.5
+    ) {
       return new Response(JSON.stringify({ error: 'Coordinates outside El Oued bounds' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -105,7 +192,7 @@ serve(async (req) => {
       });
     }
 
-    const recordId = UUID_RE.test(String(rec.id || '')) ? String(rec.id) : crypto.randomUUID();
+    const recordId = crypto.randomUUID();
     let beforePath: string | null = null;
 
     if (typeof body.beforeImageDataUrl === 'string' && body.beforeImageDataUrl.length > 0) {
@@ -118,9 +205,9 @@ serve(async (req) => {
       }
       const mime = m[1];
       const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
-      const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
-      if (bytes.byteLength > 5 * 1024 * 1024) {
-        return new Response(JSON.stringify({ error: 'Image exceeds 5MB limit' }), {
+      const bytes = decodeBase64Image(m[2], mime);
+      if (!bytes) {
+        return new Response(JSON.stringify({ error: 'Invalid or oversized image' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -132,7 +219,7 @@ serve(async (req) => {
         .upload(storagePath, bytes, { contentType: mime, upsert: false });
 
       if (uploadErr) {
-        return new Response(JSON.stringify({ error: uploadErr.message }), {
+        return new Response(JSON.stringify({ error: 'Upload failed' }), {
           status: 500,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -140,13 +227,14 @@ serve(async (req) => {
       beforePath = storagePath;
     }
 
-    const status = rec.status === 'pending_review' ? 'pending_review' : 'new';
-    const priority =
-      rec.priority === 'urgent' || rec.priority === 'normal' ? rec.priority : 'medium';
+    const rawCode = String(rec.code || '').trim().toUpperCase();
+    const safeCode = /^[A-Z0-9-]{4,24}$/.test(rawCode)
+      ? rawCode
+      : `RSD-${Date.now().toString().slice(-6)}`;
 
     const { error: insertErr } = await admin.from('field_records').insert({
-      id: recordId,
-      code: String(rec.code || `RSD-${Date.now().toString().slice(-4)}`).slice(0, 24),
+      id: UUID_RE.test(recordId) ? recordId : crypto.randomUUID(),
+      code: safeCode,
       category,
       title,
       municipality: String(rec.municipality || 'الوادي').slice(0, 60),
@@ -154,8 +242,8 @@ serve(async (req) => {
       street: String(rec.street || 'طريق عام').slice(0, 200),
       lat,
       lng,
-      status,
-      priority,
+      status: 'pending_review',
+      priority: rec.priority === 'urgent' || rec.priority === 'normal' ? rec.priority : 'medium',
       assigned_team: 'وحدة المتابعة الميدانية للبلدية',
       notes: String(rec.notes || '').slice(0, 1000),
       visibility: 'wilaya',
@@ -165,19 +253,19 @@ serve(async (req) => {
     });
 
     if (insertErr) {
-      return new Response(JSON.stringify({ error: insertErr.message }), {
+      return new Response(JSON.stringify({ error: 'Failed to create record' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    return new Response(JSON.stringify({ ok: true, id: recordId, beforePath }), {
+    return new Response(JSON.stringify({ ok: true, id: recordId, code: safeCode, beforePath }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
-  } catch (err) {
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Server error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+  } catch {
+    return new Response(JSON.stringify({ error: 'Internal server error' }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 });
