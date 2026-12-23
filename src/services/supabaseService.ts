@@ -597,6 +597,7 @@ export async function createCitizenReportInCloud(
     record.status === 'pending_review' ? 'pending_review' : 'new';
 
   const actorUid = await resolveActorUid();
+  let directInsertError = '';
 
   if (actorUid) {
     let beforeStoragePath: string | undefined;
@@ -625,6 +626,7 @@ export async function createCitizenReportInCloud(
     if (!error) {
       return { id: recordId, beforePath: beforeStoragePath };
     }
+    directInsertError = error.message;
   }
 
   // Fallback to Edge Function for public submissions when anonymous client session is disabled
@@ -641,14 +643,20 @@ export async function createCitizenReportInCloud(
   });
 
   if (fnErr) {
-    throw new Error(fnErr.message || 'تعذر حفظ بلاغ المواطن في قاعدة البيانات.');
+    const edgeMessage = fnErr.message || 'رفضت خدمة استقبال البلاغ الطلب.';
+    throw new Error(
+      `فشل الحفظ عبر خدمة استقبال البلاغ: ${edgeMessage}${directInsertError ? `؛ وفشل الإدراج المباشر أيضاً: ${directInsertError}` : ''}`
+    );
   }
 
-  const resObj = (fnData || {}) as { id?: string; beforePath?: string };
-  return {
-    id: resObj.id || recordId,
-    beforePath: resObj.beforePath,
-  };
+  const resObj = (fnData || {}) as { ok?: boolean; id?: string; beforePath?: string; error?: string };
+  if (resObj.ok !== true || typeof resObj.id !== 'string' || !UUID_RE.test(resObj.id)) {
+    const responseMessage = typeof resObj.error === 'string' ? resObj.error : 'لم تُرجع الخدمة تأكيداً صالحاً أو معرّف بلاغ.';
+    throw new Error(
+      `لم يتم تأكيد حفظ البلاغ: ${responseMessage}${directInsertError ? `؛ وفشل الإدراج المباشر أيضاً: ${directInsertError}` : ''}`
+    );
+  }
+  return { id: resObj.id, beforePath: resObj.beforePath };
 }
 
 export async function getFieldRecordByCodeFromCloud(
