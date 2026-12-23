@@ -219,7 +219,7 @@ serve(async (req) => {
         .upload(storagePath, bytes, { contentType: mime, upsert: false });
 
       if (uploadErr) {
-        return new Response(JSON.stringify({ error: 'Upload failed' }), {
+        return new Response(JSON.stringify({ error: `Upload failed: ${uploadErr.message}` }), {
           status: 500,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -253,7 +253,7 @@ serve(async (req) => {
     });
 
     if (insertErr) {
-      return new Response(JSON.stringify({ error: 'Failed to create record' }), {
+      return new Response(JSON.stringify({ error: `Failed to create record: ${insertErr.message}` }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
