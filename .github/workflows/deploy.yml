@@ -1,10 +1,30 @@
-- name: بناء النسخة الإنتاجية
-        env:
-          VITE_SUPABASE_URL: https://crswpttxqxrgnwarkpwj.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          if [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "::error::المتغير VITE_SUPABASE_PUBLISHABLE_KEY فارغ أو غير موجود في Repository secrets"
-            exit 1
-          fi
-          npm run build
+- name: تجهيز بيئة Node.js
+    uses: actions/setup-node@v4
+    with:
+      node-version: '22'
+
+  - name: إعداد GitHub Pages
+    uses: actions/configure-pages@v5
+
+  - name: تثبيت الاعتماديات
+    run: npm install --no-audit --no-fund
+
+  - name: التحقق من سلامة الأنواع (TypeScript)
+    run: npm run lint
+
+  - name: بناء النسخة الإنتاجية
+    env:
+      VITE_SUPABASE_URL: https://crswpttxqxrgnwarkpwj.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    run: npm run build
+
+  - name: ضمان وجود ملف CNAME للنطاق المخصص
+    run: printf 'rased.myeloued.com\n' > dist/CNAME
+
+  - name: تجهيز صفحة إعادة التوجيه 404
+    run: cp dist/index.html dist/404.html
+
+  - name: رفع حزمة النشر
+    uses: actions/upload-pages-artifact@v3
+    with:
+      path: ./dist
