@@ -575,7 +575,7 @@ export default function App() {
     }
 
     // Citizen public submission directly to Supabase without Staff Sign-In
-    if (cloudReadActive) {
+    if (supabaseConfigured) {
       try {
         await createCitizenReportInCloud(newRecord, beforeDataUrl);
         if (
@@ -594,10 +594,13 @@ export default function App() {
             : `تم إرسال البلاغ ${newRecord.code} وحفظه في قاعدة البيانات المركزية`
         );
         return { savedToCloud: true };
-      } catch {
-        // Graceful fallback to local storage so citizen report is never lost
+      } catch (err) {
+        // Keep a local recovery copy, but never report a successful submission.
         setLocalRecords((prev) => [newRecord, ...prev]);
-        showToast('تعذر الإرسال السحابي حالياً، تم حفظ البلاغ محلياً على جهازك.', 'err');
+        showToast(
+          err instanceof Error ? `فشل الإرسال المركزي: ${err.message}` : 'تعذر إرسال البلاغ إلى قاعدة البيانات المركزية.',
+          'err'
+        );
         return { savedToCloud: false };
       }
     }
