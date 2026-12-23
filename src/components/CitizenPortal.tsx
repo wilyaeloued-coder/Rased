@@ -404,7 +404,10 @@ export function CitizenPortal({
       };
 
       const result = await onSubmitReport(newRecord);
-      setSubmittedToCloud(Boolean(result?.savedToCloud));
+      if (!result?.savedToCloud) {
+        throw new Error('لم يتم تأكيد حفظ البلاغ في قاعدة البيانات المركزية. لم يُسجّل البلاغ كبلاغ مستلم.');
+      }
+      setSubmittedToCloud(true);
       setManualReviewNotice(
         moderation.requiresManualReviewNotice
           ? moderation.manualReviewReason ||
@@ -420,8 +423,8 @@ export function CitizenPortal({
       setStreet('');
       setImagePreview(undefined);
       setLocationConfirmed(false);
-    } catch {
-      setFormError('تعذر إرسال البلاغ حالياً. يرجى المحاولة مرة أخرى.');
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'تعذر إرسال البلاغ حالياً. يرجى المحاولة مرة أخرى.');
     } finally {
       setSubmitting(false);
     }
