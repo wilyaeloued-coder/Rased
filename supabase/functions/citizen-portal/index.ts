@@ -15,6 +15,8 @@ function buildCorsHeaders(req: Request): HeadersInit {
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Cache-Control': 'no-store',
     'Vary': 'Origin',
   };
 }
@@ -107,11 +109,34 @@ serve(async (req) => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    const body = (await req.json()) as {
+    const contentLength = Number(req.headers.get('content-length') || 0);
+    const maxRequestBytes = 7 * 1024 * 1024;
+    if (contentLength > maxRequestBytes) {
+      return new Response(JSON.stringify({ error: 'Request too large' }), {
+        status: 413,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > maxRequestBytes) {
+      return new Response(JSON.stringify({ error: 'Request too large' }), {
+        status: 413,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    let body: {
       record?: Record<string, unknown>;
       beforeImageDataUrl?: unknown;
       rejectionAttempt?: Record<string, unknown>;
     };
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     // 1. تسجيل محاولات الرفض بعد تعقيم المصدر
     if (body.rejectionAttempt && typeof body.rejectionAttempt === 'object') {
@@ -189,6 +214,35 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: 'Invalid title length' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Rate limit by a one-way hash of the edge IP; never persist raw IP addresses.
+    const clientIp =
+      req.headers.get('x-real-ip') ||
+      req.headers.get('cf-connecting-ip') ||
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      'unknown';
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(`${serviceRoleKey}:${clientIp}`),
+    );
+    const ipHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const { data: rateAllowed, error: rateError } = await admin.rpc('consume_citizen_rate_limit', {
+      p_ip_hash: ipHash,
+      p_max_requests: 5,
+      p_window_seconds: 900,
+    });
+    if (rateError) {
+      return new Response(JSON.stringify({ error: 'Submission protection is temporarily unavailable' }), {
+        status: 503,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (rateAllowed !== true) {
+      return new Response(JSON.stringify({ error: 'Too many submissions. Please try again later.' }), {
+        status: 429,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '900' },
       });
     }
 
