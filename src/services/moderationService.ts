@@ -197,7 +197,7 @@ export async function moderateAndVerifySubmission(params: {
   }
 
   // Step 2: Image Vision Verification (if an image was attached)
-  if (imageDataUrl) {
+  if (imageDataUrl && !skipVisionCheck) {
     const vision = await verifyFieldImageWithVision(imageDataUrl, category, input.title);
     if (vision.decision === 'rejected') {
       const rCode = vision.reasonCode || 'image_off_topic';
@@ -237,7 +237,7 @@ export async function moderateAndVerifySubmission(params: {
       assignedStatus: 'pending_review',
       requiresManualReviewNotice: true,
       manualReviewReason:
-        'تم تسجيل بلاغك بحالة «بانتظار المراجعة الأولية» لعدم إرفاق صورة مفحوصة آلياً، ولن يُعتمد كرسمي إلا بعد تأكيد المشرف.',
+        'تم تسجيل بلاغك بحالة «بانتظار المراجعة الأولية» إلى حين التحقق منه واعتماده من المشرف المختص.',
     };
   }
 

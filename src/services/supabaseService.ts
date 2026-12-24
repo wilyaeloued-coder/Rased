@@ -436,7 +436,7 @@ async function tryWriteFallbackAuditLog(
 export async function fetchFieldRecords(): Promise<FieldRecord[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
-    .from(RECORDS_TABLE)
+    .from('public_field_records')
     .select('*')
     .order('reported_at', { ascending: false })
     .limit(250);
@@ -468,20 +468,15 @@ export function subscribeFieldRecords(
 
   void load();
 
-  const channel = supabase
-    .channel(`field_records_live_${Date.now()}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: RECORDS_TABLE },
-      () => {
-        void load();
-      }
-    )
-    .subscribe();
+  // Public citizens read from the safe projection view; periodic refresh is used
+  // because Realtime subscriptions on the internal table are staff-only.
+  const pollTimer = window.setInterval(() => {
+    void load();
+  }, 30000);
 
   return () => {
     active = false;
-    void supabase?.removeChannel(channel);
+    window.clearInterval(pollTimer);
   };
 }
 
@@ -667,7 +662,7 @@ export async function getFieldRecordByCodeFromCloud(
 
   try {
     const { data, error } = await supabase
-      .from(RECORDS_TABLE)
+      .from('public_field_records')
       .select('*')
       .eq('code', cleanCode)
       .limit(1)
@@ -698,7 +693,7 @@ export async function getFieldMediaFromCloud(
     const id = typeof recordOrId === 'string' ? recordOrId : recordOrId.id;
     const col = slot === 'before' ? 'before_image' : 'after_image';
     const { data } = await supabase
-      .from(RECORDS_TABLE)
+      .from('public_field_records')
       .select(`code, ${col}`)
       .eq('id', id)
       .maybeSingle();

@@ -1,154 +1,72 @@
-// Supabase Edge Function: signed-attachment (Hardened)
-// Deploy with: supabase functions deploy signed-attachment
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+};
+const json = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: cors });
 
-const ALLOWED_ORIGINS = new Set([
-  'https://rased.myeloued.com',
-  'https://admin-rased.myeloued.com',
-]);
-
-function buildCorsHeaders(req: Request): HeadersInit {
-  const origin = req.headers.get('origin') ?? '';
-  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://rased.myeloued.com';
-  return {
-    'Access-Control-Allow-Origin': allowOrigin,
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Vary': 'Origin',
-  };
-}
-
-function isSafeStoragePath(path: string): boolean {
-  if (!path || path.length > 512) return false;
-  if (path.startsWith('/') || path.startsWith('\\')) return false;
-  if (path.includes('..') || path.includes('\\') || path.includes('%')) return false;
-  return /^[a-zA-Z0-9._/-]+$/.test(path);
-}
-
-serve(async (req) => {
-  const corsHeaders = buildCorsHeaders(req);
-
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
-
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  }
-
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json(405, { error: "Method not allowed" });
   try {
-    const body = (await req.json()) as {
-      storagePath?: unknown;
-      recordCode?: unknown;
-      expiresIn?: unknown;
-    };
+    const url = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    if (!url || !serviceKey) return json(500, { error: "Storage service is not configured" });
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-    const storagePath = typeof body.storagePath === 'string' ? body.storagePath.trim() : '';
-    const recordCode =
-      typeof body.recordCode === 'string' ? body.recordCode.trim().toUpperCase() : '';
-
-    if (!isSafeStoragePath(storagePath) || !/^[A-Z0-9_-]{3,40}$/.test(recordCode)) {
-      return new Response(JSON.stringify({ error: 'Invalid path or record code' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    const body = await req.json().catch(() => ({}));
+    const storagePath = String(body.storagePath ?? body.path ?? "").trim();
+    const recordCode = String(body.recordCode ?? "").trim().toUpperCase();
+    const downloadName = String(body.downloadName ?? "").trim().slice(0, 120);
+    if (!storagePath || storagePath.length > 500 || storagePath.startsWith("/") || storagePath.includes("..")) {
+      return json(400, { error: "Invalid attachment path" });
     }
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-
-    // محاولة التحقق من المستخدم إن وُجد Bearer token (للربط بالملكية/الدور عند الحاجة)
-    const authHeader = req.headers.get('authorization') ?? '';
-    let userId: string | null = null;
-    if (authHeader.toLowerCase().startsWith('bearer ')) {
-      const userClient = createClient(supabaseUrl, anonKey, {
-        global: { headers: { Authorization: authHeader } },
-        auth: { autoRefreshToken: false, persistSession: false },
-      });
-      const { data: userData } = await userClient.auth.getUser();
-      userId = userData.user?.id ?? null;
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    let profile: { id: string; role: string; is_active: boolean } | null = null;
+    if (token && token !== serviceKey && token !== anonKey) {
+      const { data: userData, error: userError } = await admin.auth.getUser(token);
+      if (userError || !userData.user) return json(401, { error: "Unauthorized" });
+      const { data: p } = await admin.from("profiles").select("id,role,is_active")
+        .eq("id", userData.user.id).maybeSingle();
+      if (!p?.is_active || !["admin", "field_officer"].includes(p.role)) {
+        return json(403, { error: "Forbidden" });
+      }
+      profile = p;
     }
 
-    const admin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    const { data: rec, error: recErr } = await admin
-      .from('field_records')
-      .select('before_image, after_image, visibility, owner_id, municipality')
-      .eq('code', recordCode)
-      .limit(1)
-      .maybeSingle();
-
-    if (recErr || !rec) {
-      return new Response(JSON.stringify({ error: 'Record not found' }), {
-        status: 404,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    let record: Record<string, unknown> | null = null;
+    for (const column of ["before_image", "after_image"]) {
+      let lookup = admin.from("field_records")
+        .select("id,code,visibility,officer_id,before_image,after_image")
+        .eq(column, storagePath);
+      if (recordCode) lookup = lookup.eq("code", recordCode);
+      const { data, error } = await lookup.limit(1).maybeSingle();
+      if (error) return json(500, { error: "Could not verify attachment ownership" });
+      if (data) { record = data; break; }
+    }
+    if (!record) return json(404, { error: "Attachment not found" });
+    if (profile) {
+      if (profile.role === "field_officer" && record.officer_id !== profile.id) {
+        return json(403, { error: "This report is not assigned to this officer" });
+      }
+    } else if (record.visibility !== "wilaya" || !recordCode) {
+      return json(404, { error: "Attachment not found" });
     }
 
-    // إذا لم يكن السجل عاماً، يُشترط أن يكون المستخدم مسجلاً (أو صاحب البلاغ/فريق الإدارة)
-    const isPublic = rec.visibility === 'public';
-    const isOwner = Boolean(userId && rec.owner_id === userId);
-    let isStaff = false;
-
-    if (userId && !isPublic && !isOwner) {
-      const { data: profile } = await admin
-        .from('profiles')
-        .select('role, municipality')
-        .eq('id', userId)
-        .maybeSingle();
-      const role = (profile?.role ?? '').toLowerCase();
-      isStaff =
-        role === 'super_admin' ||
-        role === 'admin' ||
-        ((role === 'moderator' || role === 'municipal_staff') &&
-          profile?.municipality === rec.municipality);
-    }
-
-    if (!isPublic && !isOwner && !isStaff) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 403,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    if (rec.before_image !== storagePath && rec.after_image !== storagePath) {
-      return new Response(JSON.stringify({ error: 'Forbidden path mismatch' }), {
-        status: 403,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    // سقف صلاحية قصير لتقليل مدة التعرض (2 إلى 15 دقيقة)
-    const requestedTtl = Number(body.expiresIn);
-    const ttl = Number.isFinite(requestedTtl)
-      ? Math.min(900, Math.max(120, Math.floor(requestedTtl)))
-      : 300;
-
-    const { data: signedData, error: signErr } = await admin.storage
-      .from('rased-attachments')
-      .createSignedUrl(storagePath, ttl);
-
-    if (signErr || !signedData?.signedUrl) {
-      return new Response(JSON.stringify({ error: 'Unable to sign URL' }), {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    return new Response(JSON.stringify({ signedUrl: signedData.signedUrl, expiresIn: ttl }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    const options = downloadName ? { download: downloadName } : undefined;
+    const { data: signed, error: signError } = await admin.storage
+      .from("rased-attachments").createSignedUrl(storagePath, 300, options);
+    if (signError || !signed?.signedUrl) return json(404, { error: "Attachment is unavailable" });
+    return json(200, { signedUrl: signed.signedUrl, expiresIn: 300 });
   } catch {
-    return new Response(JSON.stringify({ error: 'Internal server error' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return json(400, { error: "Invalid request" });
   }
 });
