@@ -282,7 +282,7 @@ serve(async (req) => {
     }
 
     const rawCode = String(rec.code || '').trim().toUpperCase();
-    const safeCode = /^[A-Z0-9-]{4,24}$/.test(rawCode)
+    let safeCode = /^[A-Z0-9-]{4,24}$/.test(rawCode)
       ? rawCode
       : `RSD-${Date.now().toString().slice(-6)}`;
 
@@ -328,7 +328,13 @@ serve(async (req) => {
       if (typeof rec.maintenanceReason === 'string') insertPayload.maintenance_reason = rec.maintenanceReason.slice(0, 240);
     }
 
-    const { error: insertErr } = await admin.from('field_records').insert(insertPayload);
+    let { error: insertErr } = await admin.from('field_records').insert(insertPayload);
+    if (insertErr?.code === '23505') {
+      safeCode = `RSD-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+      insertPayload.code = safeCode;
+      const retry = await admin.from('field_records').insert(insertPayload);
+      insertErr = retry.error;
+    }
 
     if (insertErr) {
       return new Response(JSON.stringify({ error: `Failed to create record: ${insertErr.message}` }), {
