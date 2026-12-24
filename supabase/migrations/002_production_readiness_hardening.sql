@@ -139,6 +139,10 @@ create trigger z_sync_field_record_completion
 before insert or update on public.field_records
 for each row execute function public.sync_field_record_completion();
 
+-- Repair stale completion timestamps left by earlier status reversals.
+update public.field_records set completed_at = null
+where status <> 'completed' and completed_at is not null;
+
 revoke all on function public.guard_field_officer_record_update() from public, anon, authenticated;
 revoke all on function public.sync_field_record_completion() from public, anon, authenticated;
 
