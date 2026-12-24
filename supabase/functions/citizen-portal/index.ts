@@ -140,6 +140,34 @@ serve(async (req) => {
 
     // 1. تسجيل محاولات الرفض بعد تعقيم المصدر
     if (body.rejectionAttempt && typeof body.rejectionAttempt === 'object') {
+      const rejectionIp =
+        req.headers.get('x-real-ip') ||
+        req.headers.get('cf-connecting-ip') ||
+        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+        'unknown';
+      const rejectionDigest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(`${serviceRoleKey}:rejection:${rejectionIp}`),
+      );
+      const rejectionHash = Array.from(new Uint8Array(rejectionDigest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const { data: rejectionAllowed, error: rejectionRateError } = await admin.rpc('consume_citizen_rate_limit', {
+        p_ip_hash: rejectionHash,
+        p_max_requests: 10,
+        p_window_seconds: 900,
+      });
+      if (rejectionRateError) {
+        return new Response(JSON.stringify({ error: 'Submission protection is temporarily unavailable' }), {
+          status: 503,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (rejectionAllowed !== true) {
+        return new Response(JSON.stringify({ error: 'Too many requests. Please try again later.' }), {
+          status: 429,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '900' },
+        });
+      }
+
       const r = body.rejectionAttempt;
       const category =
         r.category === 'cleanliness' ||
