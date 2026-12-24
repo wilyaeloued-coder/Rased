@@ -255,6 +255,25 @@ language plpgsql
 set search_path = public, pg_temp
 as $$
 begin
+  if new.has_after_image then
+    if nullif(trim(new.after_image), '') is null then
+      raise exception 'After-intervention image path is required'
+        using errcode = '23514';
+    end if;
+    if new.after_image not like ('field-officer-resolutions/' || new.id::text || '/%')
+       and new.after_image not like ('admin-resolutions/' || new.id::text || '/%') then
+      raise exception 'After-intervention image path does not belong to this report'
+        using errcode = '23514';
+    end if;
+    if not exists (
+      select 1 from storage.objects
+      where bucket_id = 'rased-attachments' and name = new.after_image
+    ) then
+      raise exception 'After-intervention image must exist in private report storage'
+        using errcode = '23514';
+    end if;
+  end if;
+
   if new.status = 'completed' then
     if nullif(trim(new.after_image), '') is null or not new.has_after_image then
       raise exception 'A report requires after-intervention evidence before completion'
