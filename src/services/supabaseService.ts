@@ -436,7 +436,7 @@ async function tryWriteFallbackAuditLog(
 export async function fetchFieldRecords(): Promise<FieldRecord[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
-    .from(RECORDS_TABLE)
+    .from('public_field_records')
     .select('*')
     .order('reported_at', { ascending: false })
     .limit(250);
@@ -667,7 +667,7 @@ export async function getFieldRecordByCodeFromCloud(
 
   try {
     const { data, error } = await supabase
-      .from(RECORDS_TABLE)
+      .from('public_field_records')
       .select('*')
       .eq('code', cleanCode)
       .limit(1)
@@ -698,7 +698,7 @@ export async function getFieldMediaFromCloud(
     const id = typeof recordOrId === 'string' ? recordOrId : recordOrId.id;
     const col = slot === 'before' ? 'before_image' : 'after_image';
     const { data } = await supabase
-      .from(RECORDS_TABLE)
+      .from('public_field_records')
       .select(`code, ${col}`)
       .eq('id', id)
       .maybeSingle();
