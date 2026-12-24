@@ -407,9 +407,24 @@ with check (
 );
 
 drop policy if exists rased_attachments_staff_read on storage.objects;
-create policy rased_attachments_staff_read on storage.objects
+drop policy if exists rased_attachments_admin_read on storage.objects;
+create policy rased_attachments_admin_read on storage.objects
 for select to authenticated
-using (bucket_id = 'rased-attachments' and private.is_staff());
+using (bucket_id = 'rased-attachments' and private.is_admin());
+
+drop policy if exists rased_attachments_assigned_officer_read on storage.objects;
+create policy rased_attachments_assigned_officer_read on storage.objects
+for select to authenticated
+using (
+  bucket_id = 'rased-attachments'
+  and private.current_user_role() = 'field_officer'
+  and exists (
+    select 1
+    from public.field_records fr
+    where fr.id::text = (storage.foldername(name))[2]
+      and fr.officer_id = (select auth.uid())
+  )
+);
 
 -- The trigger guard uses the non-exposed helper as well.
 
