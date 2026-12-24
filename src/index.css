@@ -495,3 +495,105 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Automatic multi-surface foundation */
+:root {
+  --surface-gutter: clamp(0.75rem, 2.2vw, 1.75rem);
+  --surface-control-size: 44px;
+  --surface-safe-top: env(safe-area-inset-top, 0px);
+  --surface-safe-right: env(safe-area-inset-right, 0px);
+  --surface-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --surface-safe-left: env(safe-area-inset-left, 0px);
+}
+
+html,
+body,
+#root {
+  min-width: 320px;
+  min-height: 100%;
+}
+
+html {
+  scroll-padding-block-start: var(--surface-safe-top);
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100svh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  padding-inline: var(--surface-safe-left) var(--surface-safe-right);
+}
+
+#root {
+  min-width: 0;
+  min-height: 100svh;
+  min-height: 100dvh;
+}
+
+:where(main, section, article, aside, header, footer, form, .grid, .flex) {
+  min-width: 0;
+}
+
+:where(img, video, canvas, svg) {
+  max-width: 100%;
+}
+
+:where(button, input, select, textarea, [role="button"]) {
+  min-height: var(--surface-control-size);
+}
+
+html[data-surface="mobile"] {
+  --surface-gutter: clamp(0.75rem, 3.5vw, 1.25rem);
+  --surface-control-size: 44px;
+}
+
+html[data-surface="tablet"] {
+  --surface-gutter: clamp(1rem, 2.5vw, 1.75rem);
+  --surface-control-size: 44px;
+}
+
+html[data-surface="desktop"] {
+  --surface-gutter: clamp(1.25rem, 2vw, 2rem);
+  --surface-control-size: 40px;
+}
+
+html[data-surface="tv"],
+html[data-surface="kiosk"] {
+  --surface-gutter: clamp(2rem, 4.5vw, 5rem);
+  --surface-control-size: 60px;
+  font-size: clamp(18px, 1.05vw, 26px);
+}
+
+html[data-surface="tv"] body,
+html[data-surface="kiosk"] body {
+  padding-inline: max(var(--surface-safe-left), var(--surface-gutter))
+    max(var(--surface-safe-right), var(--surface-gutter));
+  padding-block: clamp(1.25rem, 3.5vh, 3.5rem);
+}
+
+html[data-surface="tv"] :where(button, a, input, select, textarea, [tabindex]):focus-visible,
+html[data-surface="kiosk"] :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #D6A84B;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 6px rgb(214 168 75 / 22%);
+}
+
+@media (max-width: 640px) {
+  body {
+    padding-inline: max(0px, var(--surface-safe-left)) max(0px, var(--surface-safe-right));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-reduced-motion="reduce"] *,
+  html[data-reduced-motion="reduce"] *::before,
+  html[data-reduced-motion="reduce"] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
