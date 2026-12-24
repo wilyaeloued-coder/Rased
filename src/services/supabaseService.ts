@@ -152,9 +152,11 @@ export async function getSignedAttachmentUrl(
     if (!fnErr && fnData && typeof (fnData as { signedUrl?: unknown }).signedUrl === 'string') {
       const signed = (fnData as { signedUrl: string }).signedUrl;
       if (!downloadName) {
+        const signedData = fnData as { signedUrl: string; expiresIn?: number };
+        const ttlSeconds = Number(signedData.expiresIn) || 300;
         signedUrlCache.set(trimmed, {
           url: signed,
-          expiresAt: Date.now() + 40 * 60 * 1000,
+          expiresAt: Date.now() + Math.max(30, ttlSeconds - 30) * 1000,
         });
       }
       return signed;
