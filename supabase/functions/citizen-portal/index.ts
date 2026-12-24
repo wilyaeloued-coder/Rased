@@ -286,11 +286,12 @@ serve(async (req) => {
       ? rawCode
       : `RSD-${Date.now().toString().slice(-6)}`;
 
-    const { error: insertErr } = await admin.from('field_records').insert({
+    const insertPayload: Record<string, unknown> = {
       id: UUID_RE.test(recordId) ? recordId : crypto.randomUUID(),
       code: safeCode,
       category,
       title,
+      description: typeof rec.description === 'string' ? rec.description.slice(0, 2000) : null,
       municipality: String(rec.municipality || 'الوادي').slice(0, 60),
       neighborhood: String(rec.neighborhood || 'وسط المدينة').slice(0, 80),
       street: String(rec.street || 'طريق عام').slice(0, 200),
@@ -304,7 +305,30 @@ serve(async (req) => {
       before_image: beforePath,
       has_before_image: Boolean(beforePath),
       has_after_image: false,
-    });
+    };
+
+    if (category === 'cleanliness' && typeof rec.cleanlinessType === 'string') {
+      insertPayload.cleanliness_type = rec.cleanlinessType.trim().slice(0, 120);
+    }
+    if (category === 'lighting') {
+      if (typeof rec.lightingFaultType === 'string') insertPayload.lighting_fault_type = rec.lightingFaultType.slice(0, 120);
+      if (typeof rec.lightingAxis === 'string') insertPayload.lighting_axis = rec.lightingAxis.slice(0, 120);
+      if (typeof rec.affectedPolesCount === 'number') {
+        insertPayload.affected_poles_count = Math.min(5000, Math.max(0, Math.round(rec.affectedPolesCount)));
+      }
+    }
+    if (category === 'afforestation') {
+      if (typeof rec.treeSpecies === 'string') insertPayload.tree_species = rec.treeSpecies.trim().slice(0, 120);
+      const planted = Math.min(100000, Math.max(0, Math.round(Number(rec.plantedCount) || 0)));
+      const surviving = Math.min(planted, Math.max(0, Math.round(Number(rec.survivingCount) || 0)));
+      insertPayload.planted_count = planted;
+      insertPayload.surviving_count = surviving;
+      if (typeof rec.lastIrrigationDate === 'string') insertPayload.last_irrigation_date = rec.lastIrrigationDate.slice(0, 20);
+      if (typeof rec.needsMaintenance === 'boolean') insertPayload.needs_maintenance = rec.needsMaintenance;
+      if (typeof rec.maintenanceReason === 'string') insertPayload.maintenance_reason = rec.maintenanceReason.slice(0, 240);
+    }
+
+    const { error: insertErr } = await admin.from('field_records').insert(insertPayload);
 
     if (insertErr) {
       return new Response(JSON.stringify({ error: `Failed to create record: ${insertErr.message}` }), {
