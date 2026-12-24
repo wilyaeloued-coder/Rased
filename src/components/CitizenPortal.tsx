@@ -346,6 +346,7 @@ export function CitizenPortal({
         },
         imageDataUrl: imagePreview,
         source: 'citizen',
+        skipVisionCheck: true,
         onRecordRejected: onLogRejection,
       });
 
