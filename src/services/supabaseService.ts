@@ -468,20 +468,15 @@ export function subscribeFieldRecords(
 
   void load();
 
-  const channel = supabase
-    .channel(`field_records_live_${Date.now()}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: RECORDS_TABLE },
-      () => {
-        void load();
-      }
-    )
-    .subscribe();
+  // Public citizens read from the safe projection view; periodic refresh is used
+  // because Realtime subscriptions on the internal table are staff-only.
+  const pollTimer = window.setInterval(() => {
+    void load();
+  }, 30000);
 
   return () => {
     active = false;
-    void supabase?.removeChannel(channel);
+    window.clearInterval(pollTimer);
   };
 }
 
