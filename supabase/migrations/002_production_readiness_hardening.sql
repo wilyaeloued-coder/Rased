@@ -4,6 +4,39 @@ begin;
 -- Public citizens read a dedicated, RLS-protected projection table.
 -- This avoids exposing internal columns and avoids SECURITY DEFINER views.
 create schema if not exists private;
+grant usage on schema private to authenticated;
+
+-- Create helpers before row triggers that depend on them.
+create or replace function private.current_user_role()
+returns text language sql stable security definer
+set search_path = public, pg_temp
+as $
+  select p.role from public.profiles p
+  where p.id = (select auth.uid()) and p.is_active = true
+  limit 1;
+$;
+
+create or replace function private.is_admin()
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $
+  select coalesce(private.current_user_role() = 'admin', false);
+$;
+
+create or replace function private.is_staff()
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $
+  select coalesce(private.current_user_role() in ('admin', 'field_officer'), false);
+$;
+
+revoke all on function private.current_user_role() from public, anon;
+revoke all on function private.is_admin() from public, anon;
+revoke all on function private.is_staff() from public, anon;
+grant execute on function private.current_user_role() to authenticated;
+grant execute on function private.is_admin() to authenticated;
+grant execute on function private.is_staff() to authenticated;
+
 create table if not exists public.public_field_records (
   id uuid primary key,
   code text not null unique,
