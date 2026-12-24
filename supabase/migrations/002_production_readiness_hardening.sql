@@ -359,4 +359,54 @@ revoke all on function public.is_admin() from public, anon, authenticated;
 revoke all on function public.is_staff() from public, anon, authenticated;
 revoke all on function public.is_rased_admin() from public, anon, authenticated;
 
+-- Persistent IP-hash rate limiting for public citizen submissions.
+create table if not exists private.citizen_rate_limits (
+  ip_hash text primary key check (length(ip_hash) = 64),
+  window_started_at timestamptz not null,
+  request_count integer not null check (request_count between 0 and 1000),
+  last_request_at timestamptz not null
+);
+revoke all on private.citizen_rate_limits from public, anon, authenticated, service_role;
+
+create or replace function public.consume_citizen_rate_limit(
+  p_ip_hash text,
+  p_max_requests integer default 5,
+  p_window_seconds integer default 900
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = private, pg_temp
+as $
+declare
+  v_count integer;
+begin
+  if p_ip_hash is null or length(p_ip_hash) <> 64
+    or p_max_requests < 1 or p_max_requests > 30
+    or p_window_seconds < 60 or p_window_seconds > 86400 then
+    raise exception 'Invalid rate limit parameters' using errcode = '22023';
+  end if;
+
+  delete from private.citizen_rate_limits
+  where window_started_at < now() - interval '2 days';
+
+  insert into private.citizen_rate_limits(ip_hash, window_started_at, request_count, last_request_at)
+  values (p_ip_hash, now(), 1, now())
+  on conflict (ip_hash) do update
+  set
+    window_started_at = case
+      when private.citizen_rate_limits.window_started_at <= now() - make_interval(secs => p_window_seconds)
+      then now() else private.citizen_rate_limits.window_started_at end,
+    request_count = case
+      when private.citizen_rate_limits.window_started_at <= now() - make_interval(secs => p_window_seconds)
+      then 1 else private.citizen_rate_limits.request_count + 1 end,
+    last_request_at = now()
+  returning request_count into v_count;
+
+  return v_count <= p_max_requests;
+end;
+$;
+revoke all on function public.consume_citizen_rate_limit(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.consume_citizen_rate_limit(text, integer, integer) to service_role;
+
 commit;
