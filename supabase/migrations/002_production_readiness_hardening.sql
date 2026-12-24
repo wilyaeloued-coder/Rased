@@ -263,8 +263,7 @@ begin
       raise exception 'After-intervention image path is required'
         using errcode = '23514';
     end if;
-    if new.after_image not like ('field-officer-resolutions/' || new.id::text || '/%')
-       and new.after_image not like ('admin-resolutions/' || new.id::text || '/%') then
+    if (storage.foldername(new.after_image))[2] is distinct from new.id::text then
       raise exception 'After-intervention image path does not belong to this report'
         using errcode = '23514';
     end if;
