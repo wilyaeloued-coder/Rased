@@ -47,7 +47,7 @@ as $$
 declare
   v_role text;
 begin
-  v_role := public.current_user_role();
+  v_role := private.current_user_role();
 
   if v_role = 'field_officer' then
     if old.officer_id is distinct from (select auth.uid()) then
@@ -141,5 +141,111 @@ for each row execute function public.sync_field_record_completion();
 
 revoke all on function public.guard_field_officer_record_update() from public, anon, authenticated;
 revoke all on function public.sync_field_record_completion() from public, anon, authenticated;
+
+-- Move authorization helpers out of the exposed API schema.
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create or replace function private.current_user_role()
+returns text language sql stable security definer
+set search_path = public, pg_temp
+as $
+  select p.role from public.profiles p
+  where p.id = (select auth.uid()) and p.is_active = true
+  limit 1;
+$;
+
+create or replace function private.is_admin()
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $
+  select coalesce(private.current_user_role() = 'admin', false);
+$;
+
+create or replace function private.is_staff()
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $
+  select coalesce(private.current_user_role() in ('admin', 'field_officer'), false);
+$;
+
+revoke all on function private.current_user_role() from public, anon;
+revoke all on function private.is_admin() from public, anon;
+revoke all on function private.is_staff() from public, anon;
+grant execute on function private.current_user_role() to authenticated;
+grant execute on function private.is_admin() to authenticated;
+grant execute on function private.is_staff() to authenticated;
+
+-- Rebind every staff policy to private helpers; remove the duplicate admin profile policy.
+drop policy if exists audit_logs_admin_read on public.audit_logs;
+create policy audit_logs_admin_read on public.audit_logs
+for select to authenticated using (private.is_admin());
+
+drop policy if exists field_records_admin_delete on public.field_records;
+create policy field_records_admin_delete on public.field_records
+for delete to authenticated using (private.is_admin());
+
+drop policy if exists field_records_admin_update on public.field_records;
+create policy field_records_admin_update on public.field_records
+for update to authenticated using (private.is_admin()) with check (private.is_admin());
+
+drop policy if exists field_records_admin_or_assigned_read on public.field_records;
+create policy field_records_admin_or_assigned_read on public.field_records
+for select to authenticated
+using (
+  private.is_admin()
+  or (private.current_user_role() = 'field_officer' and officer_id = (select auth.uid()))
+);
+
+drop policy if exists moderation_rejections_admin_read on public.moderation_rejections;
+create policy moderation_rejections_admin_read on public.moderation_rejections
+for select to authenticated using (private.is_admin());
+
+drop policy if exists profiles_admin_delete on public.profiles;
+create policy profiles_admin_delete on public.profiles
+for delete to authenticated using (private.is_admin());
+
+drop policy if exists profiles_admin_insert on public.profiles;
+create policy profiles_admin_insert on public.profiles
+for insert to authenticated with check (private.is_admin());
+
+drop policy if exists profiles_admin_update on public.profiles;
+create policy profiles_admin_update on public.profiles
+for update to authenticated using (private.is_admin()) with check (private.is_admin());
+
+drop policy if exists profiles_select_own_or_admin on public.profiles;
+create policy profiles_select_own_or_admin on public.profiles
+for select to authenticated using (id = (select auth.uid()) or private.is_admin());
+
+drop policy if exists rased_admin_read_profiles on public.profiles;
+
+drop policy if exists rased_attachments_admin_delete on storage.objects;
+create policy rased_attachments_admin_delete on storage.objects
+for delete to authenticated
+using (bucket_id = 'rased-attachments' and private.is_admin());
+
+drop policy if exists rased_attachments_admin_upload on storage.objects;
+create policy rased_attachments_admin_upload on storage.objects
+for insert to authenticated
+with check (
+  bucket_id = 'rased-attachments'
+  and private.is_admin()
+  and (storage.foldername(name))[1] = 'admin-resolutions'
+);
+
+drop policy if exists rased_attachments_staff_read on storage.objects;
+create policy rased_attachments_staff_read on storage.objects
+for select to authenticated
+using (bucket_id = 'rased-attachments' and private.is_staff());
+
+-- The trigger guard uses the non-exposed helper as well.
+
+-- Remove public RPC access to the legacy authorization helpers. SECURITY DEFINER
+-- functions remain internal and are reached only through the RLS policies/triggers.
+revoke all on function public.current_user_role() from public, anon, authenticated;
+revoke all on function public.is_admin() from public, anon, authenticated;
+revoke all on function public.is_staff() from public, anon, authenticated;
+revoke all on function public.is_rased_admin() from public, anon, authenticated;
 
 commit;
