@@ -1,36 +1,120 @@
 -- Rased production hardening: public projection, officer mutation guard, workflow integrity.
 begin;
 
--- Public citizens read only an explicit projection. Internal assignment and moderation
--- fields remain available only through authenticated, RLS-protected table access.
-drop view if exists public.public_field_records;
-create view public.public_field_records
-with (security_invoker = true, security_barrier = true)
-as
-select
-  id, code, category, title, description, municipality, neighborhood, street, address,
-  lat, lng, status, priority, reported_at, created_at, updated_at, completed_at,
-  before_image, after_image, has_before_image, has_after_image,
-  cleanliness_type, lighting_fault_type, lighting_axis, affected_poles_count,
-  tree_species, planted_count, surviving_count, last_irrigation_date,
-  needs_maintenance, maintenance_reason
-from public.field_records
-where visibility = 'wilaya';
-
+-- Public citizens read a dedicated, RLS-protected projection table.
+-- This avoids exposing internal columns and avoids SECURITY DEFINER views.
+create schema if not exists private;
+create table if not exists public.public_field_records (
+  id uuid primary key,
+  code text not null unique,
+  category text not null,
+  title text not null,
+  description text,
+  municipality text not null,
+  neighborhood text,
+  street text,
+  address text,
+  lat double precision,
+  lng double precision,
+  status text not null,
+  priority text not null,
+  reported_at timestamptz not null,
+  created_at timestamptz not null,
+  updated_at timestamptz not null,
+  completed_at timestamptz,
+  before_image text,
+  after_image text,
+  has_before_image boolean not null default false,
+  has_after_image boolean not null default false,
+  cleanliness_type text,
+  lighting_fault_type text,
+  lighting_axis text,
+  affected_poles_count integer,
+  tree_species text,
+  planted_count integer,
+  surviving_count integer,
+  last_irrigation_date text,
+  needs_maintenance boolean,
+  maintenance_reason text
+);
+alter table public.public_field_records enable row level security;
 revoke all on public.public_field_records from public;
 grant select on public.public_field_records to anon, authenticated;
+drop policy if exists public_field_records_read on public.public_field_records;
+create policy public_field_records_read on public.public_field_records
+for select to anon, authenticated using (true);
+
+create or replace function private.sync_public_field_record()
+returns trigger language plpgsql security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if tg_op = 'DELETE' then
+    delete from public.public_field_records where id = old.id;
+    return old;
+  end if;
+  if new.visibility = 'wilaya' then
+    insert into public.public_field_records (
+      id,code,category,title,description,municipality,neighborhood,street,address,lat,lng,
+      status,priority,reported_at,created_at,updated_at,completed_at,before_image,after_image,
+      has_before_image,has_after_image,cleanliness_type,lighting_fault_type,lighting_axis,
+      affected_poles_count,tree_species,planted_count,surviving_count,last_irrigation_date,
+      needs_maintenance,maintenance_reason
+    ) values (
+      new.id,new.code,new.category,new.title,new.description,new.municipality,new.neighborhood,
+      new.street,new.address,new.lat,new.lng,new.status,new.priority,new.reported_at,new.created_at,
+      new.updated_at,new.completed_at,new.before_image,new.after_image,new.has_before_image,
+      new.has_after_image,new.cleanliness_type,new.lighting_fault_type,new.lighting_axis,
+      new.affected_poles_count,new.tree_species,new.planted_count,new.surviving_count,
+      new.last_irrigation_date,new.needs_maintenance,new.maintenance_reason
+    )
+    on conflict (id) do update set
+      code=excluded.code,category=excluded.category,title=excluded.title,description=excluded.description,
+      municipality=excluded.municipality,neighborhood=excluded.neighborhood,street=excluded.street,
+      address=excluded.address,lat=excluded.lat,lng=excluded.lng,status=excluded.status,
+      priority=excluded.priority,reported_at=excluded.reported_at,created_at=excluded.created_at,
+      updated_at=excluded.updated_at,completed_at=excluded.completed_at,before_image=excluded.before_image,
+      after_image=excluded.after_image,has_before_image=excluded.has_before_image,
+      has_after_image=excluded.has_after_image,cleanliness_type=excluded.cleanliness_type,
+      lighting_fault_type=excluded.lighting_fault_type,lighting_axis=excluded.lighting_axis,
+      affected_poles_count=excluded.affected_poles_count,tree_species=excluded.tree_species,
+      planted_count=excluded.planted_count,surviving_count=excluded.surviving_count,
+      last_irrigation_date=excluded.last_irrigation_date,needs_maintenance=excluded.needs_maintenance,
+      maintenance_reason=excluded.maintenance_reason;
+  else
+    delete from public.public_field_records where id = new.id;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.sync_public_field_record() from public, anon, authenticated;
+drop trigger if exists sync_public_field_record on public.field_records;
+create trigger sync_public_field_record
+after insert or update or delete on public.field_records
+for each row execute function private.sync_public_field_record();
+
+insert into public.public_field_records (
+  id,code,category,title,description,municipality,neighborhood,street,address,lat,lng,
+  status,priority,reported_at,created_at,updated_at,completed_at,before_image,after_image,
+  has_before_image,has_after_image,cleanliness_type,lighting_fault_type,lighting_axis,
+  affected_poles_count,tree_species,planted_count,surviving_count,last_irrigation_date,
+  needs_maintenance,maintenance_reason
+)
+select id,code,category,title,description,municipality,neighborhood,street,address,lat,lng,
+  status,priority,reported_at,created_at,updated_at,completed_at,before_image,after_image,
+  has_before_image,has_after_image,cleanliness_type,lighting_fault_type,lighting_axis,
+  affected_poles_count,tree_species,planted_count,surviving_count,last_irrigation_date,
+  needs_maintenance,maintenance_reason
+from public.field_records where visibility = 'wilaya'
+on conflict (id) do update set
+  code=excluded.code,status=excluded.status,updated_at=excluded.updated_at,
+  before_image=excluded.before_image,after_image=excluded.after_image,
+  has_before_image=excluded.has_before_image,has_after_image=excluded.has_after_image,
+  completed_at=excluded.completed_at;
 
 -- Prevent anonymous clients from selecting internal table columns directly.
 revoke select on public.field_records from anon, public;
-grant select (
-  id, code, category, title, description, municipality, neighborhood, street, address,
-  lat, lng, status, priority, reported_at, created_at, updated_at, completed_at,
-  before_image, after_image, has_before_image, has_after_image,
-  cleanliness_type, lighting_fault_type, lighting_axis, affected_poles_count,
-  tree_species, planted_count, surviving_count, last_irrigation_date,
-  needs_maintenance, maintenance_reason
-) on public.field_records to anon;
-
+drop policy if exists field_records_anon_public_read on public.field_records;
 -- Authenticated staff can read only records they administer or are assigned.
 drop policy if exists field_records_public_or_assigned_read on public.field_records;
 drop policy if exists field_records_admin_or_assigned_read on public.field_records;
