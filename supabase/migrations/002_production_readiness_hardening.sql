@@ -5,7 +5,7 @@ begin;
 -- fields remain available only through authenticated, RLS-protected table access.
 drop view if exists public.public_field_records;
 create view public.public_field_records
-with (security_barrier = true)
+with (security_invoker = true, security_barrier = true)
 as
 select
   id, code, category, title, description, municipality, neighborhood, street, address,
@@ -22,10 +22,21 @@ grant select on public.public_field_records to anon, authenticated;
 
 -- Prevent anonymous clients from selecting internal table columns directly.
 revoke select on public.field_records from anon, public;
+grant select (
+  id, code, category, title, description, municipality, neighborhood, street, address,
+  lat, lng, status, priority, reported_at, created_at, updated_at, completed_at,
+  before_image, after_image, has_before_image, has_after_image,
+  cleanliness_type, lighting_fault_type, lighting_axis, affected_poles_count,
+  tree_species, planted_count, surviving_count, last_irrigation_date,
+  needs_maintenance, maintenance_reason
+) on public.field_records to anon;
 
 -- Authenticated staff can read only records they administer or are assigned.
 drop policy if exists field_records_public_or_assigned_read on public.field_records;
 drop policy if exists field_records_admin_or_assigned_read on public.field_records;
+drop policy if exists field_records_anon_public_read on public.field_records;
+create policy field_records_anon_public_read on public.field_records
+for select to anon using (visibility = 'wilaya');
 create policy field_records_admin_or_assigned_read
 on public.field_records
 for select
