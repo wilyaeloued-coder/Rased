@@ -198,6 +198,18 @@ using (
   or (private.current_user_role() = 'field_officer' and officer_id = (select auth.uid()))
 );
 
+drop policy if exists field_records_assigned_officer_complete on public.field_records;
+create policy field_records_assigned_officer_complete on public.field_records
+for update to authenticated
+using (
+  officer_id = (select auth.uid())
+  and private.current_user_role() = 'field_officer'
+)
+with check (
+  officer_id = (select auth.uid())
+  and private.current_user_role() = 'field_officer'
+);
+
 drop policy if exists moderation_rejections_admin_read on public.moderation_rejections;
 create policy moderation_rejections_admin_read on public.moderation_rejections
 for select to authenticated using (private.is_admin());
