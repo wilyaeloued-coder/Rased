@@ -1,6 +1,9 @@
 -- Rased production hardening: public projection, officer mutation guard, workflow integrity.
 begin;
 
+-- Report codes are unique across the source table and its public projection.
+create unique index if not exists field_records_code_unique on public.field_records (code);
+
 -- Public citizens read a dedicated, RLS-protected projection table.
 -- This avoids exposing internal columns and avoids SECURITY DEFINER views.
 create schema if not exists private;
