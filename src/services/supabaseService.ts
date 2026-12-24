@@ -365,16 +365,10 @@ async function resolveActorUid(explicitUid?: string): Promise<string | null> {
 
   try {
     const { data } = await supabase.auth.getUser();
-    if (data.user?.id) return data.user.id;
-
-    const { data: anonData, error: anonErr } = await supabase.auth.signInAnonymously();
-    if (!anonErr && anonData.user?.id) {
-      return anonData.user.id;
-    }
+    return data.user?.id ?? null;
   } catch {
-    // Anonymous auth may be disabled; caller can fall back to Edge Function
+    return null;
   }
-  return null;
 }
 
 async function uploadAttachmentBlob(
