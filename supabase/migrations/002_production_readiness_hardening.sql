@@ -1,0 +1,145 @@
+-- Rased production hardening: public projection, officer mutation guard, workflow integrity.
+begin;
+
+-- Public citizens read only an explicit projection. Internal assignment and moderation
+-- fields remain available only through authenticated, RLS-protected table access.
+drop view if exists public.public_field_records;
+create view public.public_field_records
+with (security_barrier = true)
+as
+select
+  id, code, category, title, description, municipality, neighborhood, street, address,
+  lat, lng, status, priority, reported_at, created_at, updated_at, completed_at,
+  before_image, after_image, has_before_image, has_after_image,
+  cleanliness_type, lighting_fault_type, lighting_axis, affected_poles_count,
+  tree_species, planted_count, surviving_count, last_irrigation_date,
+  needs_maintenance, maintenance_reason
+from public.field_records
+where visibility = 'wilaya';
+
+revoke all on public.public_field_records from public;
+grant select on public.public_field_records to anon, authenticated;
+
+-- Prevent anonymous clients from selecting internal table columns directly.
+revoke select on public.field_records from anon, public;
+
+-- Authenticated staff can read only records they administer or are assigned.
+drop policy if exists field_records_public_or_assigned_read on public.field_records;
+drop policy if exists field_records_admin_or_assigned_read on public.field_records;
+create policy field_records_admin_or_assigned_read
+on public.field_records
+for select
+to authenticated
+using (
+  public.is_admin()
+  or (
+    public.current_user_role() = 'field_officer'
+    and officer_id = (select auth.uid())
+  )
+);
+
+-- Enforce field-officer write boundaries in PostgreSQL, not only in the UI.
+create or replace function public.guard_field_officer_record_update()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_role text;
+begin
+  v_role := public.current_user_role();
+
+  if v_role = 'field_officer' then
+    if old.officer_id is distinct from (select auth.uid()) then
+      raise exception 'Forbidden: record is not assigned to this officer'
+        using errcode = '42501';
+    end if;
+
+    if new.id is distinct from old.id
+      or new.code is distinct from old.code
+      or new.category is distinct from old.category
+      or new.title is distinct from old.title
+      or new.description is distinct from old.description
+      or new.municipality is distinct from old.municipality
+      or new.neighborhood is distinct from old.neighborhood
+      or new.street is distinct from old.street
+      or new.address is distinct from old.address
+      or new.lat is distinct from old.lat
+      or new.lng is distinct from old.lng
+      or new.priority is distinct from old.priority
+      or new.assigned_team is distinct from old.assigned_team
+      or new.officer_id is distinct from old.officer_id
+      or new.owner_id is distinct from old.owner_id
+      or new.reported_at is distinct from old.reported_at
+      or new.created_at is distinct from old.created_at
+      or new.notes is distinct from old.notes
+      or new.admin_notes is distinct from old.admin_notes
+      or new.visibility is distinct from old.visibility
+      or new.before_image is distinct from old.before_image
+      or new.has_before_image is distinct from old.has_before_image
+      or new.cleanliness_type is distinct from old.cleanliness_type
+      or new.lighting_fault_type is distinct from old.lighting_fault_type
+      or new.lighting_axis is distinct from old.lighting_axis
+      or new.affected_poles_count is distinct from old.affected_poles_count
+      or new.tree_species is distinct from old.tree_species
+      or new.planted_count is distinct from old.planted_count
+      or new.surviving_count is distinct from old.surviving_count
+      or new.last_irrigation_date is distinct from old.last_irrigation_date
+      or new.needs_maintenance is distinct from old.needs_maintenance
+      or new.maintenance_reason is distinct from old.maintenance_reason
+    then
+      raise exception 'Forbidden: field officer may only update workflow status and after-intervention evidence'
+        using errcode = '42501';
+    end if;
+
+    if new.status not in ('in_progress', 'completed') then
+      raise exception 'Invalid status transition for field officer'
+        using errcode = '23514';
+    end if;
+
+    if new.has_after_image and nullif(trim(new.after_image), '') is null then
+      raise exception 'After-intervention image path is required'
+        using errcode = '23514';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists a_guard_field_officer_record_update on public.field_records;
+create trigger a_guard_field_officer_record_update
+before update on public.field_records
+for each row execute function public.guard_field_officer_record_update();
+
+-- Keep completion timestamp consistent with the current workflow state.
+create or replace function public.sync_field_record_completion()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if new.status = 'completed' then
+    if nullif(trim(new.after_image), '') is null or not new.has_after_image then
+      raise exception 'A report requires after-intervention evidence before completion'
+        using errcode = '23514';
+    end if;
+    if tg_op = 'INSERT' or old.status is distinct from new.status or new.completed_at is null then
+      new.completed_at := now();
+    end if;
+  else
+    new.completed_at := null;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists z_sync_field_record_completion on public.field_records;
+create trigger z_sync_field_record_completion
+before insert or update on public.field_records
+for each row execute function public.sync_field_record_completion();
+
+revoke all on function public.guard_field_officer_record_update() from public, anon, authenticated;
+revoke all on function public.sync_field_record_completion() from public, anon, authenticated;
+
+commit;
