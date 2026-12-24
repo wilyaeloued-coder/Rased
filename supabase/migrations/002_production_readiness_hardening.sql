@@ -346,8 +346,18 @@ create policy field_records_admin_delete on public.field_records
 for delete to authenticated using (private.is_admin());
 
 drop policy if exists field_records_admin_update on public.field_records;
-create policy field_records_admin_update on public.field_records
-for update to authenticated using (private.is_admin()) with check (private.is_admin());
+drop policy if exists field_records_assigned_officer_complete on public.field_records;
+drop policy if exists field_records_staff_update on public.field_records;
+create policy field_records_staff_update on public.field_records
+for update to authenticated
+using (
+  private.is_admin()
+  or (officer_id = (select auth.uid()) and private.current_user_role() = 'field_officer')
+)
+with check (
+  private.is_admin()
+  or (officer_id = (select auth.uid()) and private.current_user_role() = 'field_officer')
+);
 
 drop policy if exists field_records_admin_or_assigned_read on public.field_records;
 create policy field_records_admin_or_assigned_read on public.field_records
@@ -355,18 +365,6 @@ for select to authenticated
 using (
   private.is_admin()
   or (private.current_user_role() = 'field_officer' and officer_id = (select auth.uid()))
-);
-
-drop policy if exists field_records_assigned_officer_complete on public.field_records;
-create policy field_records_assigned_officer_complete on public.field_records
-for update to authenticated
-using (
-  officer_id = (select auth.uid())
-  and private.current_user_role() = 'field_officer'
-)
-with check (
-  officer_id = (select auth.uid())
-  and private.current_user_role() = 'field_officer'
 );
 
 drop policy if exists moderation_rejections_admin_read on public.moderation_rejections;
