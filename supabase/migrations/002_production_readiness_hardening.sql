@@ -249,25 +249,25 @@ grant usage on schema private to authenticated;
 create or replace function private.current_user_role()
 returns text language sql stable security definer
 set search_path = public, pg_temp
-as $
+as $$
   select p.role from public.profiles p
   where p.id = (select auth.uid()) and p.is_active = true
   limit 1;
-$;
+$$;
 
 create or replace function private.is_admin()
 returns boolean language sql stable security definer
 set search_path = public, pg_temp
-as $
+as $$
   select coalesce(private.current_user_role() = 'admin', false);
-$;
+$$;
 
 create or replace function private.is_staff()
 returns boolean language sql stable security definer
 set search_path = public, pg_temp
-as $
+as $$
   select coalesce(private.current_user_role() in ('admin', 'field_officer'), false);
-$;
+$$;
 
 revoke all on function private.current_user_role() from public, anon;
 revoke all on function private.is_admin() from public, anon;
@@ -377,7 +377,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = private, pg_temp
-as $
+as $$
 declare
   v_count integer;
 begin
@@ -405,7 +405,7 @@ begin
 
   return v_count <= p_max_requests;
 end;
-$;
+$$;
 revoke all on function public.consume_citizen_rate_limit(text, integer, integer) from public, anon, authenticated;
 grant execute on function public.consume_citizen_rate_limit(text, integer, integer) to service_role;
 
